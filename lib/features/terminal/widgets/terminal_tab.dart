@@ -1,0 +1,320 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../../../shared/theme/theme_extensions.dart';
+import '../../../shared/utils/platform_page_route.dart';
+import '../../../shared/utils/utf16_sanitizer.dart';
+
+import 'package:zaino_core/features/navigation/models/sidebar_navigation_model.dart';
+
+import '../../navigation/providers/sidebar_search_providers.dart';
+import '../../navigation/providers/sidebar_tab_scroll_registry.dart';
+import '../controllers/terminal_browser_controller.dart';
+import '../controllers/terminal_context_controller.dart';
+import '../controllers/terminal_controller_gateways.dart';
+import '../controllers/terminal_coordinator.dart';
+import '../controllers/xterm_terminal_screen.dart';
+import '../models/terminal_models.dart';
+import '../providers/terminal_providers.dart';
+import '../services/terminal_service.dart';
+import 'terminal_console_section.dart';
+import 'terminal_files_section.dart';
+import 'terminal_fullscreen_page.dart';
+
+class TerminalTab extends ConsumerStatefulWidget {
+  const TerminalTab({super.key, this.isActive = true});
+
+  final bool isActive;
+
+  @override
+  ConsumerState<TerminalTab> createState() => _TerminalTabState();
+}
+
+class _TerminalTabState extends ConsumerState<TerminalTab>
+    with
+        AutomaticKeepAliveClientMixin,
+        SidebarTabScrollRegistration<TerminalTab> {
+  final ScrollController _filesScrollController = ScrollController();
+  final ScrollController _portsScrollController = ScrollController();
+
+  late final TerminalCoordinator<XtermTerminalScreen> _coordinator;
+
+  bool _fullscreen = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _coordinator = TerminalCoordinator<XtermTerminalScreen>(
+      read: ref.read,
+      listen: ref.listenManual,
+      screen: XtermTerminalScreen(),
+      isActive: () => mounted && widget.isActive,
+      disconnectedLabel: () =>
+          AppLocalizations.of(context)!.terminalDisconnectedStatus,
+      onBrowserFailure: _handleBrowserFailure,
+      onContextFailure: _handleContextFailure,
+      platformGateway: const DefaultTerminalBrowserPlatformGateway(),
+      schedulePostFrame: (callback) =>
+          WidgetsBinding.instance.addPostFrameCallback((_) => callback()),
+    );
+    _coordinator.addListener(_handleControllerChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _coordinator.start();
+    });
+    ref.listenManual<TerminalFileRequest?>(terminalDisplayFileProvider, (
+      _,
+      request,
+    ) {
+      final route = _displayRoute;
+      _displayRoute = null;
+      if (route?.isActive == true) route!.navigator?.removeRoute(route);
+      if (request == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_displayFile(request));
+      });
+    }, fireImmediately: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant TerminalTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive == widget.isActive) {
+      return;
+    }
+
+    if (widget.isActive) {
+      _coordinator.activate();
+      final request = ref.read(terminalDisplayFileProvider);
+      if (request != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_displayFile(request));
+        });
+      }
+      return;
+    }
+
+    _coordinator.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _coordinator
+      ..removeListener(_handleControllerChanged)
+      ..dispose();
+    _filesScrollController.dispose();
+    _portsScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  SidebarTabId get sidebarTabId => SidebarTabId.terminal;
+
+  @override
+  ScrollController get sidebarScrollController =>
+      _filesScrollController.hasClients
+      ? _filesScrollController
+      : _portsScrollController;
+
+  void _handleControllerChanged() {
+    if (mounted) {
+      setState(() {});
+      final request = ref.read(terminalDisplayFileProvider);
+      if (request != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_displayFile(request));
+        });
+      }
+    }
+  }
+
+  Future<void> _openFullscreen() async {
+    if (_fullscreen) {
+      return;
+    }
+    setState(() => _fullscreen = true);
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) {
+        return;
+      }
+      await Navigator.of(context, rootNavigator: true).push(
+        buildPlatformPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => TerminalFullscreenPage(
+            terminal: _coordinator.screen.terminal,
+            controller: _coordinator.screen.controller,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _fullscreen = false);
+      }
+    }
+  }
+
+  void _handleBrowserFailure(TerminalBrowserFailure failure) {
+    if (!mounted) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final message = switch (failure) {
+      TerminalBrowserFailure.loadFiles => l10n.terminalFailedToLoadFiles,
+      TerminalBrowserFailure.loadPorts => l10n.terminalFailedToLoadPorts,
+      TerminalBrowserFailure.download => l10n.terminalDownloadFailed,
+      TerminalBrowserFailure.rename => l10n.terminalRenameFailed,
+      TerminalBrowserFailure.delete => l10n.terminalDeleteFailed,
+      TerminalBrowserFailure.upload => l10n.terminalUploadFailed,
+      TerminalBrowserFailure.createFolder => l10n.terminalFolderCreateFailed,
+      TerminalBrowserFailure.openPort => l10n.errorMessage,
+    };
+    _showSnackBar(message);
+  }
+
+  void _handleContextFailure(TerminalContextFailure failure) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    _showSnackBar(switch (failure) {
+      TerminalContextFailure.load => l10n.terminalFailedToLoadFiles,
+      TerminalContextFailure.connect => l10n.terminalFailedToConnect,
+    });
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(sanitizeUtf16(message))));
+  }
+
+  TerminalFileRequest? _displayingRequest;
+  ModalRoute<dynamic>? _displayRoute;
+
+  Future<void> _displayFile(TerminalFileRequest request) async {
+    // Discovery and fallback selection can still be loading when the event
+    // first mounts this tab. Controller updates retry the pending request.
+    if (!widget.isActive ||
+        _coordinator.loadingFiles ||
+        _coordinator.loadingPorts ||
+        _coordinator.captureOperationContext() == null ||
+        _displayingRequest == request ||
+        ref.read(terminalDisplayFileProvider) != request) {
+      return;
+    }
+    _displayingRequest = request;
+    try {
+      await _showRequestedFile(request);
+    } finally {
+      if (_displayingRequest == request) _displayingRequest = null;
+    }
+  }
+
+  Future<void> _showRequestedFile(TerminalFileRequest request) async {
+    final path = normalizeTerminalPath(request.path);
+    await _coordinator.navigateTo(parentTerminalPath(path));
+    if (!mounted) return;
+
+    final entries = ref.read(terminalEntriesProvider);
+    TerminalFileEntry? entry;
+    for (final candidate in entries) {
+      if (normalizeTerminalPath(candidate.path) == path) {
+        entry = candidate;
+        break;
+      }
+    }
+    final pathParts = path.split('/').where((part) => part.isNotEmpty).toList();
+    entry ??= TerminalFileEntry(
+      name: pathParts.isEmpty ? path : pathParts.last,
+      path: path,
+      isDirectory: false,
+    );
+    if (ref.read(terminalDisplayFileProvider) != request) return;
+    await showTerminalFilePreview(
+      context,
+      _coordinator,
+      entry,
+      page: request.page,
+      onShown: (route) => _displayRoute = route,
+      isCurrent: () =>
+          mounted && ref.read(terminalDisplayFileProvider) == request,
+    );
+    // Read failures are handled by the coordinator. Consume the attempt so a
+    // later tab activation cannot unexpectedly reopen an old failed request.
+    if (mounted && ref.read(terminalDisplayFileProvider) == request) {
+      ref.read(terminalDisplayFileProvider.notifier).clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final selectedServerAsync = ref.watch(terminalSelectedServerProvider);
+    final serversAsync = ref.watch(terminalAvailableServersProvider);
+    final connectionState = ref.watch(terminalConnectionStateProvider);
+    final currentPath = ref.watch(terminalCurrentPathProvider);
+    final entries = ref.watch(terminalEntriesProvider);
+    final ports = ref.watch(terminalListeningPortsProvider);
+    final searchController = ref.watch(sidebarSearchFieldControllerProvider);
+
+    final selectedServer = selectedServerAsync.asData?.value;
+    final noServersConfigured =
+        !serversAsync.isLoading &&
+        !serversAsync.hasError &&
+        (serversAsync.asData?.value.isEmpty ?? false);
+
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: searchController,
+      builder: (context, value, _) {
+        final query = value.text.trim().toLowerCase();
+        final filteredEntries = query.isEmpty
+            ? entries
+            : entries
+                  .where(
+                    (entry) =>
+                        sanitizeUtf16(entry.displayName)
+                            .toLowerCase()
+                            .contains(query),
+                  )
+                  .toList(growable: false);
+        final sidebarPanel = ref.watch(terminalSidebarPanelProvider);
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+          child: sidebarPanel == TerminalSidebarPanel.console
+              ? TerminalConsoleSection(
+                  terminal: _coordinator.screen.terminal,
+                  terminalController: _coordinator.screen.controller,
+                  portsScrollController: _portsScrollController,
+                  selectedServer: selectedServer,
+                  connectionState: connectionState,
+                  ports: ports,
+                  noServersConfigured: noServersConfigured,
+                  loadingPorts: _coordinator.loadingPorts,
+                  terminalSupported: _coordinator.terminalSupported,
+                  fullscreen: _fullscreen,
+                  onConnect: selectedServer == null
+                      ? null
+                      : () => unawaited(_coordinator.connect()),
+                  onDisconnect: () => unawaited(_coordinator.disconnect()),
+                  onOpenFullscreen: () => unawaited(_openFullscreen()),
+                  onOpenPort: (port) => unawaited(_coordinator.openPort(port)),
+                )
+              : TerminalFilesSection(
+                  coordinator: _coordinator,
+                  scrollController: _filesScrollController,
+                  selectedServer: selectedServer,
+                  currentPath: currentPath,
+                  entries: filteredEntries,
+                  noServersConfigured: noServersConfigured,
+                  loading: _coordinator.loadingFiles,
+                ),
+        );
+      },
+    );
+  }
+}

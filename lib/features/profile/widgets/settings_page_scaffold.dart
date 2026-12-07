@@ -1,0 +1,55 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/theme/theme_extensions.dart';
+
+const settingsSectionGap = SizedBox(height: Spacing.lg);
+
+/// Standalone section header for sections that cannot pass their title to
+/// [InsetGroupedSection] (e.g. a header paired with an action button). Renders
+/// identically to that widget's `title`, including its horizontal inset, so
+/// standalone headers and section titles line up on the same page.
+class SettingsSectionHeader extends StatelessWidget {
+  const SettingsSectionHeader({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final native = context.usesCupertinoChrome;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+        style:
+            (native
+                    ? AppTypography.bodySmallStyle
+                    : AppTypography.labelMediumStyle)
+                .copyWith(
+                  color: context.zainoTheme.textSecondary,
+                  fontWeight: native ? FontWeight.w400 : FontWeight.w600,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Leading glyph for settings rows: a plain monochrome icon in a fixed box,
+/// so every title shares one leading edge.
+class SettingsIconBadge extends StatelessWidget {
+  const SettingsIconBadge({super.key, required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: IconSize.xl,
+      height: IconSize.xl,
+      child: Icon(icon, color: color, size: IconSize.medium),
+    );
+  }
+}

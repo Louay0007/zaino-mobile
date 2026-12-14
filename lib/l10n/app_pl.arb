@@ -3691,6 +3691,18 @@
     "description": "Heading for local app information."
   },
   "appVersion": "Wersja",
+  "companyNameLabel": "Nazwa firmy",
+  "portalInstructionsAboutTitle": "O tobie",
+  "portalInstructionsStyleTitle": "Jak odpowiadać",
+  "messageFeedbackUp": "Dobra odpowiedź",
+  "messageFeedbackDown": "Zła odpowiedź",
+  "createShareLink": "Utwórz link udostępniania",
+  "zainoScheduleNew": "Nowe zaplanowane zapytanie",
+  "zainoScheduleRunNow": "Uruchom teraz",
+  "zainoSchedulePromptHint": "Zapytanie do zaplanowania",
+  "poweredByModel": "Napędzane przez {model}",
+  "zainoManageSubscription": "Zarządzaj subskrypcją",
+  "zainoApiKeys": "Klucze API",
   "@appVersion": {
     "description": "Label for the current app version."
   },
@@ -7969,6 +7981,7 @@
   "zainoSignOutConfirmTitle": "Sign out of Zaino Gateway?",
   "zainoSignOutConfirmBody": "Your key is removed from this device. Chats saved on this device stay.",
   "zainoGatewaySectionTitle": "Zaino Gateway",
+  "zainoUsageHistoryTitle": "Historia użycia",
   "zainoGatewayPlanLabel": "Plan",
   "zainoGatewayResetsLabel": "Resets",
   "zainoGatewayTokenQuota": "{used} of {limit} tokens used",
@@ -7985,5 +7998,17 @@
   "@zainoSignInCodeExpiresIn": {"placeholders": {"remaining": {"type": "String"}}},
   "@zainoSignedInAs": {"placeholders": {"account": {"type": "String"}}},
   "@zainoGatewayTokenQuota": {"placeholders": {"used": {"type": "String"}, "limit": {"type": "String"}}},
-  "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}}
+  "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}},
+  "zainoDeleteAccount": "Usuń konto",
+  "zainoDeleteAccountConfirmTitle": "Usunąć konto Zaino?",
+  "zainoDeleteAccountConfirmBody": "Spowoduje to trwałe usunięcie konta, czatów, wspomnień, projektów i zaplanowanych poleceń z Zaino. Tej operacji nie można cofnąć. Czaty zapisane tylko na tym urządzeniu również zostaną usunięte.",
+  "zainoDeleteAccountSubscriptionWarning": "Jeśli masz aktywną subskrypcję, anuluj ją najpierw w App Store lub Google Play. Usunięcie konta nie anuluje rozliczeń.",
+  "zainoDeleteAccountConfirmAction": "Usuń konto",
+  "zainoDeleteAccountWebHint": "Możesz też usunąć konto w przeglądarce: {url}",
+  "@zainoDeleteAccountWebHint": {"placeholders": {"url": {"type": "String"}}},
+  "zainoDeleteAccountFailed": "Nie udało się usunąć konta. Sprawdź połączenie i spróbuj ponownie lub usuń je w przeglądarce.",
+  "zainoDeleteAccountInProgress": "Usuwanie konta…",
+  "legalSectionTitle": "Informacje prawne",
+  "privacyPolicy": "Polityka prywatności",
+  "deleteAccountWebLink": "Usuń swoje konto"
 }

@@ -3330,6 +3330,18 @@
     "description": "Heading for local app information."
   },
   "appVersion": "Verze",
+  "companyNameLabel": "Název společnosti",
+  "portalInstructionsAboutTitle": "O vás",
+  "portalInstructionsStyleTitle": "Jak odpovídat",
+  "messageFeedbackUp": "Dobrá odpověď",
+  "messageFeedbackDown": "Špatná odpověď",
+  "createShareLink": "Vytvořit odkaz pro sdílení",
+  "zainoScheduleNew": "Nový naplánovaný příkaz",
+  "zainoScheduleRunNow": "Spustit nyní",
+  "zainoSchedulePromptHint": "Příkaz k naplánování",
+  "poweredByModel": "Poháněno modelem {model}",
+  "zainoManageSubscription": "Správa předplatného",
+  "zainoApiKeys": "Klíče API",
   "@appVersion": {
     "description": "Label for the current app version."
   },
@@ -6191,6 +6203,7 @@
   "zainoSignOutConfirmTitle": "Sign out of Zaino Gateway?",
   "zainoSignOutConfirmBody": "Your key is removed from this device. Chats saved on this device stay.",
   "zainoGatewaySectionTitle": "Zaino Gateway",
+  "zainoUsageHistoryTitle": "Historie používání",
   "zainoGatewayPlanLabel": "Plan",
   "zainoGatewayResetsLabel": "Resets",
   "zainoGatewayTokenQuota": "{used} of {limit} tokens used",
@@ -6207,5 +6220,17 @@
   "@zainoSignInCodeExpiresIn": {"placeholders": {"remaining": {"type": "String"}}},
   "@zainoSignedInAs": {"placeholders": {"account": {"type": "String"}}},
   "@zainoGatewayTokenQuota": {"placeholders": {"used": {"type": "String"}, "limit": {"type": "String"}}},
-  "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}}
+  "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}},
+  "zainoDeleteAccount": "Smazat účet",
+  "zainoDeleteAccountConfirmTitle": "Smazat účet Zaino?",
+  "zainoDeleteAccountConfirmBody": "Tímto trvale smažete svůj účet, chaty, vzpomínky, projekty a naplánované výzvy ze Zaino. Nelze vrátit zpět. Chaty uložené pouze v tomto zařízení budou také odstraněny.",
+  "zainoDeleteAccountSubscriptionWarning": "Pokud máte aktivní předplatné, nejprve jej zrušte v App Store nebo Google Play. Smazání účtu neukončí účtování.",
+  "zainoDeleteAccountConfirmAction": "Smazat účet",
+  "zainoDeleteAccountWebHint": "Účet můžete smazat také na webu: {url}",
+  "@zainoDeleteAccountWebHint": {"placeholders": {"url": {"type": "String"}}},
+  "zainoDeleteAccountFailed": "Účet se nepodařilo smazat. Zkontrolujte připojení a zkuste to znovu, nebo jej smažte na webu.",
+  "zainoDeleteAccountInProgress": "Mazání účtu…",
+  "legalSectionTitle": "Právní informace",
+  "privacyPolicy": "Zásady ochrany osobních údajů",
+  "deleteAccountWebLink": "Smazat svůj účet"
 }

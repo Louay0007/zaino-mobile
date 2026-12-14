@@ -3330,6 +3330,18 @@
     "description": "Heading for local app information."
   },
   "appVersion": "Verzia",
+  "companyNameLabel": "Názov spoločnosti",
+  "portalInstructionsAboutTitle": "O vás",
+  "portalInstructionsStyleTitle": "Ako odpovedať",
+  "messageFeedbackUp": "Dobrá odpoveď",
+  "messageFeedbackDown": "Zlá odpoveď",
+  "createShareLink": "Vytvoriť odkaz na zdieľanie",
+  "zainoScheduleNew": "Nový naplánovaný príkaz",
+  "zainoScheduleRunNow": "Spustiť teraz",
+  "zainoSchedulePromptHint": "Príkaz na naplánovanie",
+  "poweredByModel": "Poháňané modelom {model}",
+  "zainoManageSubscription": "Správa predplatného",
+  "zainoApiKeys": "Kľúče API",
   "@appVersion": {
     "description": "Label for the current app version."
   },
@@ -6191,6 +6203,7 @@
   "zainoSignOutConfirmTitle": "Sign out of Zaino Gateway?",
   "zainoSignOutConfirmBody": "Your key is removed from this device. Chats saved on this device stay.",
   "zainoGatewaySectionTitle": "Zaino Gateway",
+  "zainoUsageHistoryTitle": "História používania",
   "zainoGatewayPlanLabel": "Plan",
   "zainoGatewayResetsLabel": "Resets",
   "zainoGatewayTokenQuota": "{used} of {limit} tokens used",
@@ -6207,5 +6220,17 @@
   "@zainoSignInCodeExpiresIn": {"placeholders": {"remaining": {"type": "String"}}},
   "@zainoSignedInAs": {"placeholders": {"account": {"type": "String"}}},
   "@zainoGatewayTokenQuota": {"placeholders": {"used": {"type": "String"}, "limit": {"type": "String"}}},
-  "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}}
+  "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}},
+  "zainoDeleteAccount": "Odstrániť účet",
+  "zainoDeleteAccountConfirmTitle": "Odstrániť účet Zaino?",
+  "zainoDeleteAccountConfirmBody": "Týmto natrvalo odstránite svoj účet, chaty, spomienky, projekty a naplánované výzvy zo Zaino. Nedá sa to vrátiť späť. Chaty uložené iba v tomto zariadení budú tiež odstránené.",
+  "zainoDeleteAccountSubscriptionWarning": "Ak máte aktívne predplatné, najprv ho zrušte v App Store alebo Google Play. Odstránenie účtu neukončí účtovanie.",
+  "zainoDeleteAccountConfirmAction": "Odstrániť účet",
+  "zainoDeleteAccountWebHint": "Účet môžete odstrániť aj na webe: {url}",
+  "@zainoDeleteAccountWebHint": {"placeholders": {"url": {"type": "String"}}},
+  "zainoDeleteAccountFailed": "Účet sa nepodarilo odstrániť. Skontrolujte pripojenie a skúste to znova, alebo ho odstráňte na webe.",
+  "zainoDeleteAccountInProgress": "Odstraňovanie účtu…",
+  "legalSectionTitle": "Právne informácie",
+  "privacyPolicy": "Zásady ochrany osobných údajov",
+  "deleteAccountWebLink": "Odstrániť svoj účet"
 }

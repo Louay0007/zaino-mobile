@@ -56,7 +56,7 @@ Keystore on Android.
                     └──────────────────────────┘
 ```
 
-The gateway exposes **three model aliases** rather than upstream model names, so
+The gateway exposes **four model aliases** rather than upstream model names, so
 an operator can swap what is behind an alias without shipping a client:
 
 | Alias | What it is | Ordering |
@@ -64,11 +64,12 @@ an operator can swap what is behind an alias without shipping a client:
 | `fast` | Quick answers, cheapest per token | Rung 1 |
 | `smart` | Balanced — the default | Rung 2 |
 | `frontier` | Hardest problems, slowest, most expensive | Rung 3 |
+| `fable` | Longest-horizon tier — whole-task runs and multi-step agents | Rung 4 |
 
-The app renders the label a customer is promised (`Fast`, `Smart`, `Frontier`)
-and never a wire value from upstream. Which aliases you can pick is decided by
-your plan, read from the gateway on sign-in: an account without a live
-subscription is told so, rather than handed a key that fails.
+The app renders the label a customer is promised (`Fast`, `Smart`, `Frontier`,
+`Fable`) and never a wire value from upstream. Which aliases you can pick is
+decided by your plan, read from the gateway on sign-in: an account without a
+live subscription is told so, rather than handed a key that fails.
 
 ## What you get
 

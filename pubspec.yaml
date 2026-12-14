@@ -1,5 +1,5 @@
 name: zaino
-description: Open-source mobile client for Open-WebUI
+description: Native mobile client for the Zaino Gateway — the LLM gateway at api.zaino-ai.com
 version: 4.2.2+153
 publish_to: 'none'
 
@@ -85,9 +85,6 @@ dependencies:
   stupid_simple_sheet: ^0.9.1+1
   
   # Platform Features
-  # vad 0.0.8 with Silero v5's frame context restored; see its README.
-  vad:
-    path: third_party/vad
   record: ^7.1.1
   audio_session: ^0.2.2
   permission_handler: ^13.0.2
@@ -192,7 +189,6 @@ flutter:
     - assets/chartjs.min.js
     - assets/flutter_tex.js
     - assets/flutter_tex.css
-    - assets/vad/
 
 flutter_native_splash:
   # Splash background matches the light theme; `color_dark` handles dark mode.

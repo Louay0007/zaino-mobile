@@ -1,60 +1,197 @@
 # Zaino AI Privacy Policy
 
-Effective date: 2026-09-29
+Effective date: 2026-12-14
 
-Zaino AI is an open‑source mobile client for Open‑WebUI and directly connected AI providers. This app acts as a client to services you choose and configure. This policy describes how the app itself handles data on your device. Open WebUI servers and AI providers may collect, process, and store data under their own policies; please review their privacy terms separately.
+Zaino AI is a native mobile client for the **Zaino Gateway**, an
+OpenAI-compatible AI service operated by Zaino AI at `api.zaino-ai.com`. This
+policy describes what the app collects, where it goes, and how to delete it.
 
-## Information We Collect
-- Device-stored data: minimal settings and preferences (e.g., theme, UI options) saved locally on your device.
-- Authentication tokens, API keys, and direct-connection credentials: stored securely on your device using platform secure storage.
-- User-provided content: messages, files, images, and voice input you choose to send are transmitted directly from your device to the Open WebUI server or AI provider selected for that chat. The app does not operate its own backend.
-- Diagnostic information: transient error logs in memory for troubleshooting within a session. The app does not include third‑party analytics.
+**This build signs in to one backend: the Zaino Gateway.** Earlier versions of
+this app could connect to a self-hosted Open WebUI server, an Ollama endpoint,
+or a Hermes server. That code is still in the repository, but it is not
+reachable from onboarding or settings in this build, and this policy describes
+only what this build does.
 
-## How We Use Information
-- Operate core features such as chat, file uploads, and voice input.
-- Remember your preferences and sign‑in state on this device.
-- Improve reliability (e.g., displaying error information to you).
+## Who we are
 
-## Data Storage and Transfer
-- Local storage: preferences and credentials are stored on your device. Access tokens are stored using secure storage where available.
-- Network transfer: when you interact with the app, your data is sent to the Open WebUI server or direct AI provider you selected. Direct model requests are not relayed through Open WebUI or any developer‑controlled server.
-- Direct chat history: by default, a direct chat is also synchronized to your active Open WebUI server when you are signed in. You can instead keep direct chat history only on this device. Changing this setting applies to new chats and does not automatically upload existing on-device chats.
-- Apple On-Device: when you select Apple On-Device, model inference runs locally through Apple's Foundation Models framework. Prompt and response content is not sent to an AI provider by Zaino AI, though optional Open WebUI history synchronization remains a separate setting.
-- Apple Private Cloud Compute: when you select the Apple PCC provider, Zaino AI sends the conversation content and selected images needed for that request to Apple's Private Cloud Compute service. Zaino AI does not operate an intermediary server. If you enable on-device fallback, a PCC network failure may instead be retried with Apple's on-device model. Apple's processing and retention terms apply separately from Zaino AI's optional Open WebUI history synchronization.
-- On-device web search: when you turn on web search for a direct model that has no web search of its own, Zaino AI searches from your device. The search queries the model writes are sent directly to a public search engine: by default DuckDuckGo, then Brave, Bing, Mojeek or Wikipedia if it does not answer, or only the engine you pick in settings. When the model opens a result, or a link you wrote in your message, that page is downloaded directly from your device. These requests carry your device's IP address and your chosen region and safe-search setting, and are not sent through Open WebUI or any developer-controlled server. Search results and page text are then sent to the AI provider as part of the conversation.
+Zaino AI operates the gateway your messages are sent to. That makes us a data
+controller for the content you send through the app, not merely a client
+passing data to someone else's server.
+
+- Gateway (inference): `https://api.zaino-ai.com/v1`
+- Portal (sign-in, plan, quota, deletion): `https://zaino-ai.com`
+
+## Information we collect
+
+**You give us:**
+
+- **Account details** — the email address and organization name on your Zaino
+  account, and an optional profile picture.
+- **Your messages** — the prompts you write, the model's replies, and any
+  reasoning or tool output shown in a conversation.
+- **Attachments** — files, images, and audio you choose to attach to a prompt.
+- **Voice input** — audio captured when you use dictation or a voice call.
+- **Location** — approximate location, only if you turn the location feature on
+  and grant permission.
+- **Memories, projects, and custom instructions** — text you save so the model
+  can use it in later conversations.
+- **Scheduled prompts** — prompts you ask the app to run on a recurring basis.
+
+**We generate:**
+
+- **Usage records** — which model alias served a request, token counts, and
+  cost. These are the billing record. They contain no message content.
+- **A device key** — a `zn-` credential minted when you sign in, stored in the
+  iOS Keychain or Android Keystore on your device.
+
+**We do not collect:**
+
+- Advertising identifiers, and we do not track you across apps or websites.
+- Your contacts, calendar, or health data.
+- Precise GPS location.
+- Analytics or crash-reporting telemetry. The app has no third-party analytics
+  or advertising SDKs.
+
+## How we use it
+
+- **Serve your requests.** Your prompt is sent to the gateway, which forwards
+  it to the model provider serving the tier you selected, and returns the
+  reply.
+- **Meter your plan.** Token counts are recorded so your allowance can be
+  counted and your usage reported to you.
+- **Keep your account working.** Sign-in, quota, and plan state.
+- **Sync your chats.** Conversations started on the web portal appear in the
+  app, and conversations started in the app appear on the web portal.
+- **Improve reliability.** Local, transient error logs used to show you what
+  went wrong.
+
+We do not sell your data, and we do not use your messages to train models.
+
+## Where your data goes
+
+| What | Where it goes | Why |
+| --- | --- | --- |
+| Prompts, replies, attachments | `api.zaino-ai.com`, then the model provider serving your tier | To answer you |
+| Account email, plan, quota | `zaino-ai.com` | Sign-in and billing |
+| Chat history | `zaino-ai.com` (portal) and your device | Cross-device sync |
+| Voice audio | Your device, or the gateway if you choose server speech recognition | Transcription |
+| Approximate location | The gateway, only when you enable it | Location-aware prompts |
+| Web search queries | A public search engine, from your device | On-device web search |
+
+**Model providers.** The gateway routes each request to whichever upstream
+model serves the tier you picked (`Fast`, `Smart`, `Frontier`, `Fable`). Those
+providers process your prompt under their own terms. We do not disclose which
+upstream model sits behind a tier, because that changes without notice.
+
+**On-device web search.** When you enable web search for a model that has none
+of its own, the app searches from your device. Queries the model writes go
+directly to a public search engine — DuckDuckGo by default, then Brave, Bing,
+Mojeek, or Wikipedia if it does not answer, or only the engine you choose in
+settings. When the model opens a result, or a link you wrote, that page is
+downloaded directly from your device. These requests carry your device's IP
+address and your chosen region and safe-search setting. They do not pass
+through the gateway.
+
+**Apple On-Device.** When you select Apple On-Device, inference runs locally
+through Apple's Foundation Models framework. Prompt and response content is not
+sent to the gateway for that request. Chat-history sync remains a separate
+setting.
+
+**Apple Private Cloud Compute.** When you select Apple PCC, the conversation
+content and any images needed for that request are sent to Apple's Private
+Cloud Compute service. Zaino AI does not operate an intermediary server for
+that request. If you enable on-device fallback, a PCC network failure may be
+retried with Apple's on-device model. Apple's processing and retention terms
+apply.
+
+## Chat history on your device
+
+Conversations are stored in a local database on your device. By default they
+are also synced to your Zaino account so the web portal and the app show the
+same history. You can keep history on this device only; changing that setting
+applies to new chats and does not upload existing on-device chats.
+
+Temporary chats are excluded from sync and from memory extraction, and are
+deleted automatically.
 
 ## Permissions
-Depending on how you use Zaino AI, the app may request:
-- Microphone: to capture voice input when you opt in.
-- Photos/Files: to let you pick and upload attachments.
-- Network access: to connect to your configured Open WebUI server or AI provider, including local-network services such as Ollama.
-- Location: to optionally attach your approximate location to chat requests
-  when you enable the location feature; requested only when you opt in and
-  sent only to your configured server.
-- Camera: to capture photos for attachments when you choose the camera option.
-- Speech recognition: to transcribe voice input on-device when you use voice
-  features; your speech is converted to text on your device when available.
 
-## Third‑Party Services
-The app does not include third‑party analytics or advertising SDKs. Open WebUI servers, AI providers, or extensions you use may rely on third‑party services subject to their own terms. When you use on-device web search, the search engines and websites your device contacts process those requests under their own privacy policies.
+The app asks only for what a feature you chose needs:
+
+- **Microphone** — voice messages, dictation, and voice calls.
+- **Speech recognition** — transcribing your voice to text.
+- **Camera** — taking a photo to attach to a message.
+- **Photos** — picking an existing image or video to attach.
+- **Location (while in use)** — attaching approximate location to a prompt,
+  only when you enable it.
+- **Local network** — connecting to AI servers running on your own network.
+- **Notifications** — telling you when a scheduled prompt has run.
+
+You can decline any of these. The features that need them will not work, and
+nothing else changes.
 
 ## Security
-We use platform‑provided secure storage for sensitive credentials where supported. No security can be guaranteed; protect access to your device and server credentials.
 
-## Data Retention
-- On device: preferences and cached media may persist until you clear app data or uninstall. You can revoke sign‑in by logging out.
-- On Open WebUI servers and AI providers: retention is determined by each service you use; consult that service’s policy. A provider may retain direct model requests independently of Zaino AI's optional chat-history sync.
+- Your `zn-` key is stored in the iOS Keychain or Android Keystore, never in a
+  plain preferences file.
+- All traffic to the gateway and portal uses HTTPS.
+- The app does not log your key, your prompts, or your message content.
+- No system is perfectly secure. Protect access to your device.
 
-## Your Choices
-- You can change servers, remove direct connection profiles, log out, choose on-device-only history for new direct chats, or clear app data in your device settings.
-- You can turn web search off for a chat, and choose which search engine on-device web search uses, in the Direct Connections settings.
-- You can choose not to grant optional permissions; some features may not work without them.
+## Data retention
 
-## Children’s Privacy
-Zaino AI is not directed to children under 13 (or the minimum age required in your jurisdiction). Do not use the app if you do not meet the applicable age requirements.
+- **On your device** — conversations, notes, and preferences stay until you
+  delete them, clear app data, or uninstall.
+- **On the gateway** — your chats, memories, projects, and scheduled prompts
+  stay until you delete them or delete your account.
+- **Billing records** — token counts, amounts, and invoice history are retained
+  after account deletion because tax and accounting rules require them. They
+  contain no message content.
 
-## Changes to This Policy
-We may update this policy to reflect improvements or legal requirements. Material changes will be reflected in the app bundle and version notes.
+## Deleting your account and your data
+
+You can delete your account and its data at any time:
+
+- **In the app** — Settings → Zaino Gateway → **Delete account**.
+- **On the web** — <https://zaino-ai.com/account/delete>.
+
+Deleting your account removes your chats, messages, memories, projects,
+scheduled prompts, attachments, share links, and API keys. It takes effect
+immediately. Billing records are retained as described above.
+
+**Deleting your account does not cancel a subscription bought through the App
+Store or Google Play.** Cancel it in the store first, or billing continues.
+
+If you cannot sign in, email <support@zaino-ai.com> from the address on the
+account and we will delete it for you.
+
+## Your choices
+
+- Delete individual conversations, memories, projects, or scheduled prompts.
+- Keep chat history on this device only.
+- Turn web search off, or choose which search engine it uses.
+- Revoke a device's access by signing out, which deletes its key.
+- Delete your account entirely, as above.
+
+Depending on where you live, you may also have the right to access, correct,
+export, or object to our processing of your data. Contact us to exercise those
+rights.
+
+## Children's privacy
+
+Zaino AI is not directed to children under 13, or under the minimum age
+required in your jurisdiction. Do not use the app if you do not meet the
+applicable age requirement.
+
+## Changes to this policy
+
+We may update this policy to reflect changes to the app or to legal
+requirements. Material changes will be reflected in the app bundle and in the
+release notes.
 
 ## Contact
-For questions or requests about this policy, please contact the app maintainer(s) through the project repository.
+
+Questions about this policy, or requests about your data:
+<support@zaino-ai.com>
+
+

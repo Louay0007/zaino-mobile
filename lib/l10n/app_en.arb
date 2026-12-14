@@ -3911,6 +3911,59 @@
     "description": "Heading for local app information."
   },
   "appVersion": "Version",
+  "companyNameLabel": "Company name",
+  "portalInstructionsAboutTitle": "About you",
+  "portalInstructionsStyleTitle": "How to respond",
+  "messageFeedbackUp": "Good response",
+  "messageFeedbackDown": "Bad response",
+  "createShareLink": "Create share link",
+  "zainoScheduleNew": "New scheduled prompt",
+  "zainoScheduleRunNow": "Run now",
+  "zainoSchedulePromptHint": "Prompt to run on schedule",
+  "poweredByModel": "Powered by {model}",
+  "zainoManageSubscription": "Manage subscription",
+  "zainoApiKeys": "API keys",
+  "@poweredByModel": {
+    "description": "Powered-by attribution line for a model tier.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "@zainoManageSubscription": {
+    "description": "Row opening the web billing page from the gateway account section."
+  },
+  "@zainoApiKeys": {
+    "description": "Row opening the web API keys page from the gateway account section."
+  },
+  "@createShareLink": {
+    "description": "Conversation menu action that creates a public share link."
+  },
+  "@zainoScheduleNew": {
+    "description": "Title for creating a scheduled prompt."
+  },
+  "@zainoScheduleRunNow": {
+    "description": "Tooltip for running a scheduled prompt immediately."
+  },
+  "@zainoSchedulePromptHint": {
+    "description": "Hint for the scheduled prompt text field."
+  },
+  "@messageFeedbackUp": {
+    "description": "Tooltip/action label for rating a response good."
+  },
+  "@messageFeedbackDown": {
+    "description": "Tooltip/action label for rating a response bad."
+  },
+  "@portalInstructionsAboutTitle": {
+    "description": "Title for the about-the-user instructions editor in Personalization."
+  },
+  "@portalInstructionsStyleTitle": {
+    "description": "Title for the response-style instructions editor in Personalization."
+  },
+  "@companyNameLabel": {
+    "description": "Label for the company name row on the About page."
+  },
   "@appVersion": {
     "description": "Label for the current app version."
   },
@@ -8893,6 +8946,10 @@
   "zainoSignOutConfirmTitle": "Sign out of Zaino Gateway?",
   "zainoSignOutConfirmBody": "Your key is removed from this device. Chats saved on this device stay.",
   "zainoGatewaySectionTitle": "Zaino Gateway",
+  "zainoUsageHistoryTitle": "Usage history",
+  "@zainoUsageHistoryTitle": {
+    "description": "Title for the daily usage history list in the gateway account section."
+  },
   "zainoGatewayPlanLabel": "Plan",
   "zainoGatewayResetsLabel": "Resets",
   "zainoGatewayTokenQuota": "{used} of {limit} tokens used",
@@ -8907,5 +8964,54 @@
   "@zainoQuotaWallTitle": {"placeholders": {"alias": {"type": "String"}}},
   "zainoQuotaWallBody": "Resets at midnight Tunis time. Your other tiers keep working until then.",
   "zainoQuotaWallSwitch": "Switch model",
-  "zainoUsageUnavailable": "Usage is unavailable right now."
+  "zainoUsageUnavailable": "Usage is unavailable right now.",
+  "zainoDeleteAccount": "Delete account",
+  "@zainoDeleteAccount": {
+    "description": "Destructive settings row that permanently deletes the signed-in Zaino account. Required by App Store Guideline 5.1.1(v) and Google Play's User Data policy."
+  },
+  "zainoDeleteAccountConfirmTitle": "Delete your Zaino account?",
+  "@zainoDeleteAccountConfirmTitle": {
+    "description": "Title of the confirmation dialog shown before an account is permanently deleted."
+  },
+  "zainoDeleteAccountConfirmBody": "This permanently deletes your account, chats, memories, projects, and scheduled prompts from Zaino. It cannot be undone. Chats stored only on this device are removed too.",
+  "@zainoDeleteAccountConfirmBody": {
+    "description": "Body of the account deletion confirmation dialog, listing what is destroyed and that the action is irreversible."
+  },
+  "zainoDeleteAccountSubscriptionWarning": "If you have an active subscription, cancel it in the App Store or Google Play first. Deleting your account does not cancel billing.",
+  "@zainoDeleteAccountSubscriptionWarning": {
+    "description": "Warning shown in the deletion dialog telling the person that deleting the account does not cancel an active store subscription."
+  },
+  "zainoDeleteAccountConfirmAction": "Delete account",
+  "@zainoDeleteAccountConfirmAction": {
+    "description": "Confirm button label in the account deletion dialog. Must be clearly destructive."
+  },
+  "zainoDeleteAccountWebHint": "You can also delete your account on the web at {url}",
+  "@zainoDeleteAccountWebHint": {
+    "description": "Hint pointing to the web page where an account can be deleted without the app. Required by Google Play's User Data policy.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "zainoDeleteAccountFailed": "Your account could not be deleted. Check your connection and try again, or delete it on the web.",
+  "@zainoDeleteAccountFailed": {
+    "description": "Error shown when the account deletion request fails, pointing the person at the web fallback."
+  },
+  "zainoDeleteAccountInProgress": "Deleting your account…",
+  "@zainoDeleteAccountInProgress": {
+    "description": "Progress label shown while the account deletion request is in flight."
+  },
+  "legalSectionTitle": "Legal",
+  "@legalSectionTitle": {
+    "description": "Heading for the group of legal links on the About page."
+  },
+  "privacyPolicy": "Privacy policy",
+  "@privacyPolicy": {
+    "description": "Row that opens the published privacy policy in the browser. Required by App Store Guideline 5.1.1(i)."
+  },
+  "deleteAccountWebLink": "Delete your account",
+  "@deleteAccountWebLink": {
+    "description": "Row that opens the web page where an account can be deleted without the app. Required by Google Play's User Data policy."
+  }
 }

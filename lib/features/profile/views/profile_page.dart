@@ -36,8 +36,7 @@ import '../../workspace/providers/workspace_capabilities_provider.dart';
 
 import 'package:zaino_core/services/api_service.dart';
 
-import 'package:zaino_core/features/support/support_links.dart'
-    show supportUrl;
+import 'package:zaino_core/features/support/support_links.dart' show supportUrl;
 
 import 'package:zaino_core/utils/user_display_name.dart';
 
@@ -46,6 +45,9 @@ import 'package:zaino_core/utils/user_avatar_utils.dart';
 import '../../../shared/widgets/user_avatar.dart';
 import '../../../shared/widgets/utility_components.dart';
 import '../../zaino_gateway/views/zaino_gateway_account_section.dart';
+
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+
 import '../widgets/account_actions.dart';
 
 /// Profile page (You tab) showing user info and main actions
@@ -146,6 +148,7 @@ class ProfilePage extends ConsumerWidget {
       ref,
       directPrimary: directPrimary,
       hasOpenWebUiAccount: hasOpenWebUiAccount,
+      gatewaySignedIn: ref.watch(zainoGatewaySignedInProvider),
     );
     final accountsAsync = ref.watch(openWebUiAccountsProvider);
     final accounts = accountsAsync.value ?? const <OpenWebUiAccountEntry>[];
@@ -269,6 +272,7 @@ class ProfilePage extends ConsumerWidget {
         : deriveUserDisplayName(user, fallback: l10n.userFallbackName);
     final card = accountCardSummary(
       l10n,
+      zainoEmail: ref.watch(zainoGatewayAccountProvider).value?.email,
       signedInName: signedInName,
       accounts: accounts,
       hermesConnections: ref.watch(hermesConnectionsProvider),
@@ -287,6 +291,11 @@ class ProfilePage extends ConsumerWidget {
       AccountCardKind.hermes => _buildAssetIconBadge(
         context,
         'assets/icons/hermes_agent.png',
+        color: theme.textPrimary,
+      ),
+      AccountCardKind.zaino => _buildAssetIconBadge(
+        context,
+        'assets/icons/icon.png',
         color: theme.textPrimary,
       ),
       AccountCardKind.direct => _buildIconBadge(
@@ -311,7 +320,9 @@ class ProfilePage extends ConsumerWidget {
     // "Direct Connections": a title for the third-party-provider screen this
     // build retired, sitting above the real account. Gateways are accounted
     // for above, so nothing is lost by not drawing it.
-    if (card.title.isEmpty || card.kind == AccountCardKind.direct) {
+    if (card.title.isEmpty ||
+        card.kind == AccountCardKind.direct ||
+        card.kind == AccountCardKind.zaino) {
       return const SizedBox.shrink();
     }
     return InsetGroupedList(
@@ -334,6 +345,7 @@ class ProfilePage extends ConsumerWidget {
     WidgetRef ref, {
     required bool directPrimary,
     required bool hasOpenWebUiAccount,
+    bool gatewaySignedIn = false,
   }) {
     final l10n = AppLocalizations.of(context)!;
     final canManageWorkspace = canManageAnyWorkspaceSection(ref);
@@ -362,9 +374,11 @@ class ProfilePage extends ConsumerWidget {
       title: l10n.personalization,
       onTap: () => context.pushNamed(RouteNames.personalization),
     );
-    // What belongs to the Open WebUI account signed in.
+    // What belongs to the signed-in account. Notifications and
+    // personalization are this app's own and show for gateway installs
+    // too; profile and data-connection stay Open WebUI's.
     final accountItems = <Widget>[
-      if (hasOpenWebUiAccount) ...[
+      if (hasOpenWebUiAccount)
         _buildAccountOption(
           context,
           key: const Key('settings-profile'),
@@ -375,6 +389,7 @@ class ProfilePage extends ConsumerWidget {
           title: l10n.profileTitle,
           onTap: () => context.pushNamed(RouteNames.accountSettings),
         ),
+      if (hasOpenWebUiAccount || gatewaySignedIn)
         _buildAccountOption(
           context,
           icon: UiUtils.platformIcon(
@@ -384,6 +399,7 @@ class ProfilePage extends ConsumerWidget {
           title: l10n.notificationsTitle,
           onTap: () => context.pushNamed(RouteNames.notificationSettings),
         ),
+      if (hasOpenWebUiAccount) ...[
         personalizationItem,
         _buildAccountOption(
           context,

@@ -100,7 +100,7 @@ String directProviderName(
 }
 
 /// Whom Settings' account card is for.
-enum AccountCardKind { openWebUi, hermes, direct }
+enum AccountCardKind { openWebUi, hermes, direct, zaino }
 
 /// What Settings' account card says: whom it is for -- the Open WebUI
 /// account signed in, named [signedInName], else the Hermes connection in
@@ -114,7 +114,19 @@ enum AccountCardKind { openWebUi, hermes, direct }
   required List<OpenWebUiAccountEntry> accounts,
   required List<HermesConnectionProfile> hermesConnections,
   required String? hermesInUseId,
+  String? zainoEmail,
 }) {
+  // The Zaino Gateway account is the product's own connection: when one is
+  // signed in, Settings is for Zaino AI and nothing else competes for the
+  // card (the retained Open WebUI/Hermes/Direct rows stay reachable only
+  // while no gateway account exists).
+  if (zainoEmail != null) {
+    return (
+      kind: AccountCardKind.zaino,
+      title: 'Zaino AI',
+      subtitle: zainoEmail,
+    );
+  }
   final hermes = hermesConnections
       .where((connection) => connection.id == hermesInUseId)
       .firstOrNull;

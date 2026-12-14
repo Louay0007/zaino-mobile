@@ -2067,7 +2067,13 @@ data class PlatformNativeSheetModelOption (
   val avatarUrl: String? = null,
   val avatarBytes: ByteArray? = null,
   val avatarHeaders: Map<String, String>,
-  val tags: List<String>
+  val tags: List<String>,
+  /**
+   * "Powered by …" attribution line for gateway tiers, with the upstream
+   * maker's logo rasterized into [poweredByAvatarBytes].
+   */
+  val poweredBy: String? = null,
+  val poweredByAvatarBytes: ByteArray? = null
 )
  {
   companion object {
@@ -2080,7 +2086,9 @@ data class PlatformNativeSheetModelOption (
       val avatarBytes = pigeonVar_list[5] as ByteArray?
       val avatarHeaders = pigeonVar_list[6] as Map<String, String>
       val tags = pigeonVar_list[7] as List<String>
-      return PlatformNativeSheetModelOption(id, name, subtitle, sfSymbol, avatarUrl, avatarBytes, avatarHeaders, tags)
+      val poweredBy = pigeonVar_list[8] as String?
+      val poweredByAvatarBytes = pigeonVar_list[9] as ByteArray?
+      return PlatformNativeSheetModelOption(id, name, subtitle, sfSymbol, avatarUrl, avatarBytes, avatarHeaders, tags, poweredBy, poweredByAvatarBytes)
     }
   }
   fun toList(): List<Any?> {
@@ -2093,6 +2101,8 @@ data class PlatformNativeSheetModelOption (
       avatarBytes,
       avatarHeaders,
       tags,
+      poweredBy,
+      poweredByAvatarBytes,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -2103,7 +2113,7 @@ data class PlatformNativeSheetModelOption (
       return true
     }
     val other = other as PlatformNativeSheetModelOption
-    return ZainoPlatformApisPigeonUtils.deepEquals(this.id, other.id) && ZainoPlatformApisPigeonUtils.deepEquals(this.name, other.name) && ZainoPlatformApisPigeonUtils.deepEquals(this.subtitle, other.subtitle) && ZainoPlatformApisPigeonUtils.deepEquals(this.sfSymbol, other.sfSymbol) && ZainoPlatformApisPigeonUtils.deepEquals(this.avatarUrl, other.avatarUrl) && ZainoPlatformApisPigeonUtils.deepEquals(this.avatarBytes, other.avatarBytes) && ZainoPlatformApisPigeonUtils.deepEquals(this.avatarHeaders, other.avatarHeaders) && ZainoPlatformApisPigeonUtils.deepEquals(this.tags, other.tags)
+    return ZainoPlatformApisPigeonUtils.deepEquals(this.id, other.id) && ZainoPlatformApisPigeonUtils.deepEquals(this.name, other.name) && ZainoPlatformApisPigeonUtils.deepEquals(this.subtitle, other.subtitle) && ZainoPlatformApisPigeonUtils.deepEquals(this.sfSymbol, other.sfSymbol) && ZainoPlatformApisPigeonUtils.deepEquals(this.avatarUrl, other.avatarUrl) && ZainoPlatformApisPigeonUtils.deepEquals(this.avatarBytes, other.avatarBytes) && ZainoPlatformApisPigeonUtils.deepEquals(this.avatarHeaders, other.avatarHeaders) && ZainoPlatformApisPigeonUtils.deepEquals(this.tags, other.tags) && ZainoPlatformApisPigeonUtils.deepEquals(this.poweredBy, other.poweredBy) && ZainoPlatformApisPigeonUtils.deepEquals(this.poweredByAvatarBytes, other.poweredByAvatarBytes)
   }
 
   override fun hashCode(): Int {
@@ -2116,10 +2126,12 @@ data class PlatformNativeSheetModelOption (
     result = 31 * result + ZainoPlatformApisPigeonUtils.deepHash(this.avatarBytes)
     result = 31 * result + ZainoPlatformApisPigeonUtils.deepHash(this.avatarHeaders)
     result = 31 * result + ZainoPlatformApisPigeonUtils.deepHash(this.tags)
+    result = 31 * result + ZainoPlatformApisPigeonUtils.deepHash(this.poweredBy)
+    result = 31 * result + ZainoPlatformApisPigeonUtils.deepHash(this.poweredByAvatarBytes)
     return result
   }
   override fun toString(): String {
-    return "PlatformNativeSheetModelOption(id=$id, name=$name, subtitle=$subtitle, sfSymbol=$sfSymbol, avatarUrl=$avatarUrl, avatarBytes=${avatarBytes?.contentToString()}, avatarHeaders=$avatarHeaders, tags=$tags)"
+    return "PlatformNativeSheetModelOption(id=$id, name=$name, subtitle=$subtitle, sfSymbol=$sfSymbol, avatarUrl=$avatarUrl, avatarBytes=${avatarBytes?.contentToString()}, avatarHeaders=$avatarHeaders, tags=$tags, poweredBy=$poweredBy, poweredByAvatarBytes=${poweredByAvatarBytes?.contentToString()})"
   }
 }
 

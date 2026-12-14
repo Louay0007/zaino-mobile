@@ -10,7 +10,8 @@ import 'package:riverpod/riverpod.dart';
 import 'package:zaino_core/zaino_core.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:vad/vad.dart' show VadHandler;
+
+import 'vad_engine_stub.dart' show VadHandler;
 
 import 'package:zaino_core/features/chat/voice_mode/voice_mode_ports.dart';
 import 'package:zaino_core/features/chat/server_speech/server_speech.dart';
@@ -162,6 +163,7 @@ class VoiceInputService implements VoiceModeInput {
   final ValueNotifier<bool> transcribing = ValueNotifier<bool>(false);
   final Set<Future<void>> _activeTranscriptions = <Future<void>>{};
   SttPreference get preference => _preference;
+
   /// Server only while the chat's server can transcribe; a chat whose
   /// backend has no transcription uses the device instead.
   @override
@@ -238,8 +240,12 @@ class VoiceInputService implements VoiceModeInput {
         // Android treats null as an automatic-language request when the
         // installed recognizer can prove that switching is supported. Other
         // platforms use the closest supported system locale selected below.
+        // Online fallback is allowed whenever there is no server STT to
+        // fall back on (e.g. the Zaino Gateway, which has no transcription
+        // endpoint): otherwise such installs probe as unavailable and the
+        // mic listen starts with no recognizer behind it.
         localeId: _selectedLocaleId,
-        allowOnlineFallback: false,
+        allowOnlineFallback: !prefersDeviceOnly || !hasServerStt,
       );
       _nativeLocalSttAvailable = availability.available;
       if (availability.available) {
@@ -763,7 +769,7 @@ class VoiceInputService implements VoiceModeInput {
       try {
         debugPrint('Starting local recognition...');
         await _startLocalRecognition(
-          allowOnlineFallback: !prefersDeviceOnly,
+          allowOnlineFallback: !prefersDeviceOnly || !hasServerStt,
           iosAudioSessionManagedExternally: iosAudioSessionManagedExternally,
           nativeAccumulateResults: nativeAccumulateResults,
         );
@@ -1141,7 +1147,7 @@ class VoiceInputService implements VoiceModeInput {
           await _stopVadRecording();
         } catch (_) {}
         await _startLocalRecognition(
-          allowOnlineFallback: !prefersDeviceOnly,
+          allowOnlineFallback: !prefersDeviceOnly || !hasServerStt,
           iosAudioSessionManagedExternally: iosAudioSessionManagedExternally,
           nativeAccumulateResults: _nativeAccumulateResultsForCurrentListen,
         );

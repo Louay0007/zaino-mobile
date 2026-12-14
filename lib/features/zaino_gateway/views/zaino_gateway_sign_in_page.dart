@@ -154,7 +154,11 @@ class _ZainoGatewaySignInPageState
 
   Future<void> _handleResult(ZainoDeviceTokenResult result) async {
     switch (result) {
-      case ZainoDeviceTokenGranted(:final apiKey, :final userEmail, :final organizationName):
+      case ZainoDeviceTokenGranted(
+        :final apiKey,
+        :final userEmail,
+        :final organizationName,
+      ):
         _ticker?.cancel();
         await ref
             .read(zainoGatewayAccountProvider.notifier)
@@ -164,15 +168,15 @@ class _ZainoGatewaySignInPageState
                 email: userEmail,
                 organizationName: organizationName,
                 signedInAt: DateTime.now(),
+                avatarImage: result.userAvatarImage,
+                name: result.userName,
               ),
             );
         if (!mounted) return;
         // Refresh the wall before landing in chat so the composer renders
         // real numbers on its first frame rather than an empty meter that
         // fills in a second later.
-        unawaited(
-          ref.read(zainoGatewayUsageProvider.notifier).refresh(),
-        );
+        unawaited(ref.read(zainoGatewayUsageProvider.notifier).refresh());
         context.go(Routes.chat);
       case ZainoDeviceTokenFailed(:final error, :final message):
         _ticker?.cancel();
@@ -193,7 +197,10 @@ class _ZainoGatewaySignInPageState
   Future<void> _openApproval() async {
     final authorization = _authorization;
     if (authorization == null) return;
-    await launchExternalLink(authorization.verificationUrl, scope: 'zaino-sign-in');
+    await launchExternalLink(
+      authorization.verificationUrl,
+      scope: 'zaino-sign-in',
+    );
   }
 
   @override
@@ -360,10 +367,7 @@ class _DeviceCodeCard extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.lg),
           if (expired)
-            _PrimaryButton(
-              label: l10n.zainoSignInStartOver,
-              onPressed: onRetry,
-            )
+            _PrimaryButton(label: l10n.zainoSignInStartOver, onPressed: onRetry)
           else
             _PrimaryButton(
               label: l10n.zainoSignInOpenPortal,
@@ -442,9 +446,7 @@ class _SignInError extends StatelessWidget {
         children: [
           Text(
             copy,
-            style: AppTypography.bodySmallStyle.copyWith(
-              color: theme.error,
-            ),
+            style: AppTypography.bodySmallStyle.copyWith(color: theme.error),
           ),
           const SizedBox(height: Spacing.sm),
           _TextButton(label: l10n.zainoSignInTryAgain, onPressed: onRetry),

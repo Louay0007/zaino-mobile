@@ -26,8 +26,10 @@ import 'package:zaino_core/services/api_service.dart';
 
 import '../../../core/services/native_sheet_bridge.dart';
 import '../../../core/services/native_sheet_hydration_service.dart';
+
 import 'package:zaino_core/features/direct_connections/providers/direct_connection_providers.dart'
     show directConnectionProfilesProvider;
+
 import '../../../shared/services/navigation_service.dart';
 
 import 'package:zaino_core/features/chat/server_speech/direct_voice_provider_settings.dart';
@@ -42,6 +44,7 @@ import 'package:zaino_core/features/chat/providers/chat_providers.dart'
 import 'package:zaino_core/features/integrations/providers/personal_connections_providers.dart';
 import 'package:zaino_core/utils/debug_logger.dart';
 
+import '../../../core/utils/model_logos.dart';
 import '../../../core/utils/native_sheet_utils.dart';
 import '../../../core/utils/account_display.dart' show AccountCardKind;
 
@@ -51,6 +54,8 @@ import 'package:zaino_core/utils/user_display_name.dart';
 
 import 'package:zaino_core/features/hermes/models/hermes_connection_profile.dart';
 import 'package:zaino_core/features/hermes/providers/hermes_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
 
 import '../../hermes/widgets/hermes_connection_switcher.dart';
 
@@ -390,9 +395,19 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
         : displayName.isEmpty
         ? 'U'
         : displayName.characters.first.toUpperCase();
-    final avatarUrl = hermesOnly || user == null
+    // Gateway installs have no Open WebUI user: their picture is the
+    // portal account's, carried on the gateway account itself. Unset
+    // stays null and the placeholder below renders exactly as before.
+    final gatewayAvatarImage = user == null
+        ? ref.watch(zainoGatewayAccountProvider).value?.avatarImage
+        : null;
+    final avatarUrl = hermesOnly
         ? null
-        : resolveUserAvatarUrlForUser(api, user);
+        : user != null
+        ? resolveUserAvatarUrlForUser(api, user)
+        : (gatewayAvatarImage != null && gatewayAvatarImage.trim().isNotEmpty)
+        ? gatewayAvatarImage
+        : null;
     final iconColor = context.zainoTheme.textPrimary;
     final useOpaqueFallback = zainoUsesOpaqueGlassFallback();
     final style = useOpaqueFallback
@@ -446,6 +461,16 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
             ? await _loadHermesAvatarBytes()
             : null;
         if (!context.mounted) return;
+        // The Zaino mark for the official-connection rows, supplied up
+        // front for the same reason as the Hermes bytes above.
+        final zainoAvatarBytes =
+            user == null && ref.read(zainoGatewayAccountProvider).value != null
+            ? await rasterizeModelLogo(
+                kZainoGatewayLogoId,
+                color: context.zainoTheme.textPrimary,
+              )
+            : null;
+        if (!context.mounted) return;
         // The sheet lists the other saved accounts as they are when it opens,
         // so the first open after launch must not beat their load.
         await _loadSavedAccounts(ref);
@@ -488,10 +513,13 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
             // editors save every field, so one opened on the cached copy
             // would write it over newer server values.
             profilePending: cachedProfile != null,
+            zainoAvatarBytes: zainoAvatarBytes,
             // Read when the sheet opens, so a toggle made while it was closed
             // is already reflected; the action re-checks on delivery, and an
             // Advanced change made inside the sheet rebuilds these rows.
             visibility: NativeProfileRootVisibility(
+              showGatewayScheduled:
+                  ref.read(zainoGatewayAccountProvider).value != null,
               showCalendar: ref.read(calendarAvailableProvider),
               canManageWorkspace: canManageWorkspace,
               showScheduledTasks: ref.read(scheduledTasksEntryVisibleProvider),
@@ -726,6 +754,7 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
     required NativeProfileRootVisibility visibility,
     bool profilePending = false,
     Uint8List? hermesAvatarBytes,
+    Uint8List? zainoAvatarBytes,
   }) {
     final l10n = AppLocalizations.of(context)!;
     final appSettings = ref.read(appSettingsProvider);
@@ -744,12 +773,16 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
     final aiMemoryTitle = nativeAiMemoryTitle(l10n);
     final dataConnectionTitle = nativeDataConnectionTitle(l10n);
     final card = readNativeAccountCard(ref.read, l10n, account: rootAccount);
+    final gatewayAccount = ref.read(zainoGatewayAccountProvider).value;
+    final gatewayPicBytes = _decodeDataImage(gatewayAccount?.avatarImage);
     final sections = buildNativeProfileRootSections(
       l10n,
       account: rootAccount,
       visibility: visibility,
       card: (title: card.title, subtitle: card.subtitle),
       otherAccountCount: readNativeOtherAccountCount(ref.read),
+      cardAvatarBytes: gatewayPicBytes ?? zainoAvatarBytes,
+      gatewaySignedIn: gatewayAccount != null,
     );
     final supportItems = buildNativeSupportItems(l10n);
     // The native sheet lays itself out from [sections]; the flat lists are
@@ -773,6 +806,17 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
           initials: hermesConnectionInitials(card.title),
           avatarBytes: hermesAvatarBytes,
           avatarIsTemplate: true,
+        ),
+        AccountCardKind.zaino => NativeProfileSheetUser(
+          displayName:
+              gatewayAccount?.name ??
+              gatewayAccount?.organizationName ??
+              gatewayAccount?.email ??
+              'Zaino AI',
+          email: gatewayAccount?.email ?? '',
+          initials: 'Z',
+          avatarBytes: gatewayPicBytes ?? zainoAvatarBytes,
+          avatarIsTemplate: gatewayPicBytes == null,
         ),
         AccountCardKind.direct => NativeProfileSheetUser(
           displayName: l10n.directConnectionsTitle,
@@ -821,7 +865,7 @@ class SidebarProfileAppBarLeading extends ConsumerWidget {
       supportItems: supportItems,
       sections: sections,
       detailSheets: [
-        readNativeAccountsDetail(ref.read, l10n),
+        readNativeAccountsDetail(ref.read, l10n, avatarBytes: zainoAvatarBytes),
         if (user != null && profilePending)
           buildNativeLoadingDetail(
             l10n: l10n,

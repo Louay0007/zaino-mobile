@@ -13,29 +13,24 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final l10n = AppLocalizationsEn();
 
-  test('the native About page links the open source licenses', () {
-    final items = buildNativeAboutItems(
-      l10n,
-      appVersion: '4.1.8 (149)',
-      serverName: 'Open WebUI',
-      serverVersion: '0.11.4',
-    );
+  test('the native About page shows version, company, licenses, support', () {
+    final items = buildNativeAboutItems(l10n);
 
-    final licenses = items.singleWhere(
-      (item) => item.id == NativeSheetRoutes.openSourceLicenses,
-    );
-    check(licenses.title).equals('Open source licenses');
-    check(items.map((item) => item.id)).contains('server-version');
-  });
-
-  test('the Hermes-only About page has no server rows', () {
-    final ids = buildNativeAboutItems(
-      l10n,
-      appVersion: '4.1.8',
-    ).map((item) => item.id);
-
-    check(ids).not((it) => it.contains('server-name'));
-    check(ids).contains(NativeSheetRoutes.openSourceLicenses);
+    check(items.map((item) => item.id)).deepEquals(<String>[
+      'app-version',
+      'company-name',
+      NativeSheetRoutes.openSourceLicenses,
+      'support-email',
+    ]);
+    final version = items.firstWhere((item) => item.id == 'app-version');
+    check(version.title).equals('Version');
+    check(version.subtitle).equals('1.0.0 (beta)');
+    final company = items.firstWhere((item) => item.id == 'company-name');
+    check(company.title).equals('Company name');
+    check(company.subtitle).equals('Zaino AI Company');
+    final support = items.firstWhere((item) => item.id == 'support-email');
+    check(support.subtitle).equals('support@zaino-ai.com');
+    check(support.url).equals('mailto:support@zaino-ai.com');
   });
 
   test('native Settings titles follow the app language', () {
@@ -138,9 +133,8 @@ void main() {
         const AppSettings(),
         voiceProviderCandidates: [openAi],
       );
-      check(
-        items(none.voiceProviderDetail).map((item) => item.id),
-      ).deepEquals(['voice-provider-connection']);
+      check(items(none.voiceProviderDetail).map((item) => item.id))
+          .deepEquals(['voice-provider-connection']);
 
       final chosen = buildNativeAudioSheetParts(
         l10n,
@@ -164,9 +158,8 @@ void main() {
         'voice-provider-realtime-voice': 'marin',
         'voice-provider-realtime-instructions': '',
       });
-      check(
-        nativeVoiceProviderFieldIds.keys.toSet(),
-      ).deepEquals(fields.keys.toSet()..remove('voice-provider-connection'));
+      check(nativeVoiceProviderFieldIds.keys.toSet())
+          .deepEquals(fields.keys.toSet()..remove('voice-provider-connection'));
     });
 
     test('a removed connection reads as none', () {
@@ -182,9 +175,8 @@ void main() {
           .expand((section) => section.items)
           .singleWhere((item) => item.id == NativeSheetRoutes.voiceProvider);
       check(row.subtitle).equals(l10n.voiceProviderNone);
-      check(
-        items(parts.voiceProviderDetail).map((item) => item.id),
-      ).deepEquals(['voice-provider-connection']);
+      check(items(parts.voiceProviderDetail).map((item) => item.id))
+          .deepEquals(['voice-provider-connection']);
     });
 
     test('server voices are offered only where the backend lists them', () {

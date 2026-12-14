@@ -5,6 +5,9 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zaino/core/services/haptic_service.dart';
 
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_profiles.dart';
 import 'package:zaino_core/models/model.dart';
 
 import '../theme/theme_extensions.dart';
@@ -205,11 +208,26 @@ class ModelListTile extends StatelessWidget {
       leading = ModelAvatar(size: 32, imageUrl: iconUrl, label: model.name);
     }
 
+    // Gateway tiers present as Zaino's own ladder: blurb + powered-by
+    // upstream, with no source/capability chips. Provenance is the
+    // reserved profile id stamped at mint time.
+    final gatewayMeta =
+        (!isAutoSelect &&
+            model.metadata?['profileId'] == kZainoGatewayProfileId)
+        ? zainoAliasMeta(model.metadata?['remoteModelId'] as String? ?? '')
+        : null;
+    final isGatewayTier =
+        gatewayMeta != null && gatewayMeta.poweredByModel.isNotEmpty;
+
     final hasCapabilities =
-        !isAutoSelect && (model.isMultimodal || modelSupportsReasoning(model));
-    final directSource = isAutoSelect ? null : directModelSourceLabel(model);
+        !isAutoSelect &&
+        !isGatewayTier &&
+        (model.isMultimodal || modelSupportsReasoning(model));
+    final directSource = (isAutoSelect || isGatewayTier)
+        ? null
+        : directModelSourceLabel(model);
     final modelTagsByLowercase = <String, String>{};
-    if (!isAutoSelect) {
+    if (!isAutoSelect && !isGatewayTier) {
       for (final tag in model.modelTags) {
         modelTagsByLowercase.putIfAbsent(tag.toLowerCase(), () => tag);
       }
@@ -271,6 +289,42 @@ class ModelListTile extends StatelessWidget {
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ] else if (isGatewayTier) ...[
+                      if (model.description != null &&
+                          model.description!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          model.description!,
+                          style: AppTypography.bodySmallStyle.copyWith(
+                            color: theme.textSecondary,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SvgPicture.asset(
+                            'assets/model_logos/${gatewayMeta.poweredByLogoId}.svg',
+                            width: 14,
+                            height: 14,
+                            // currentColor marks (Codex) take the secondary
+                            // ink; explicit brand fills (Claude coral) are
+                            // left untouched by the theme.
+                            theme: SvgTheme(currentColor: theme.textSecondary),
+                          ),
+                          const SizedBox(width: Spacing.xxs),
+                          Text(
+                            l10n.poweredByModel(gatewayMeta.poweredByModel),
+                            style: AppTypography.labelSmallStyle.copyWith(
+                              color: theme.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ] else if (hasMetadataRow) ...[
                       const SizedBox(height: 2),

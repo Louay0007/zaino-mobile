@@ -96,6 +96,22 @@ Future<void> deleteDirectLocalConversation(
   final selectionId = _directLocalSelectionId(identity);
   final locks = _readProvider(ref, chatLocksProvider);
   final db = _readProvider(ref, directLocalDatabaseProvider);
+  // Archive the portal copy too, when this chat mirrors one.
+  try {
+    final existing = await db.chatsDao.getChat(rawId);
+    final portalId = gatewayPortalIdFromMetaJson(existing?.meta);
+    if (portalId != null) {
+      unawaited(
+        _readProvider(
+          ref,
+          zainoGatewayChatSyncProvider,
+        ).archivePortalConversation(portalId),
+      );
+    }
+  } catch (_) {
+    // The local delete proceeds regardless; a stale portal copy is
+    // reconciled by the next pull's tombstone pass.
+  }
   await locks.runExclusive(rawId, () => db.chatsDao.deleteLocalOnlyChat(rawId));
   _readProvider(
     ref,
@@ -202,10 +218,7 @@ Future<void> markConversationUnread(dynamic ref, String conversationId) async {
   if (db == null) throw StateError('No chat database for this account.');
   // Read before the first await: the caller's ref may be disposed by then.
   final conversations = _readProvider(ref, conversationsProvider.notifier);
-  final lease = _readProvider(
-    ref,
-    databaseManagerProvider,
-  ).tryAcquireLease(db);
+  final lease = _readProvider(ref, databaseManagerProvider).tryAcquireLease(db);
   try {
     final previous = await db.chatsDao.markUnread(rawId);
     // Every stored mark reaches finishUnread, or later lists stay blocked

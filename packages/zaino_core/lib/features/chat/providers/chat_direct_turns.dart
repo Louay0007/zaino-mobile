@@ -495,6 +495,16 @@ Future<void> _persistCompletedDirectAssistant(
       );
     }
   }
+  // Gateway mirror: dual-write the completed turn to the portal so the
+  // web sidebar sees the same conversation. Fire-and-forget — the local
+  // row is authoritative and the next pull retries the unsynced tail.
+  try {
+    unawaited(
+      ref.read(zainoGatewayChatSyncProvider).pushConversation(resolvedChatId),
+    );
+  } catch (_) {
+    // Sync is additive; never fail a completed turn for it.
+  }
 }
 
 /// Settles the exact durable placeholder after its OpenWebUI account is no
@@ -931,6 +941,50 @@ Future<void> _dispatchDirectRunFromChatWithTrackedOwner(
   if (directMessages.isEmpty) {
     throw const DirectChatInputException('There is no content to send.');
   }
+  // Portal context for gateway turns, mirroring the web pipeline's system
+  // composition (identity, instructions, memories, project) ahead of the
+  // local personalization prompt, plus this conversation's portal
+  // settings prompt as the last system word. Cached copies only — a slow
+  // portal never delays a turn.
+  ZainoPortalContext? portalContext;
+  Map<String, Object?>? portalConvSettings;
+  if (route.profile.id == kZainoGatewayProfileId) {
+    portalContext = ref.read(zainoPortalContextProvider).value;
+    final location = owner.location;
+    if (portalContext != null && location != null) {
+      final row = await location.database.chatsDao.getChat(
+        owner.conversationId,
+      );
+      final syncMeta = decodeGatewaySyncMeta(row?.meta);
+      final projectId = syncMeta[kGatewayPortalProjectIdKey] as String?;
+      final rawSettings = syncMeta[kGatewayPortalSettingsKey];
+      if (rawSettings is Map) {
+        portalConvSettings = rawSettings.cast<String, Object?>();
+      }
+      final block = portalContext.composedBlock(
+        alias: route.binding.remoteModelId,
+        projectId: projectId,
+      );
+      if (block != null) {
+        directMessages = <DirectChatMessage>[
+          DirectChatMessage.text(role: 'system', text: block),
+          ...directMessages,
+        ];
+      }
+      final convPrompt = portalConvSettings?['systemPrompt']?.toString().trim();
+      if (convPrompt != null && convPrompt.isNotEmpty) {
+        var insertAt = 0;
+        while (insertAt < directMessages.length &&
+            directMessages[insertAt].role == 'system') {
+          insertAt++;
+        }
+        directMessages.insert(
+          insertAt,
+          DirectChatMessage.text(role: 'system', text: convPrompt),
+        );
+      }
+    }
+  }
   ensureDirectMessagesCompatibleWithModel(
     model: route.model,
     messages: directMessages,
@@ -1199,8 +1253,36 @@ Future<void> _dispatchDirectRunFromChatWithTrackedOwner(
       },
     );
   }
+  // Portal preset + per-conversation settings underlay the local choices
+  // for gateway turns (web parity): explicit local picks still win.
+  final portalParams = <String, Object?>{};
+  var portalWebSearch = false;
+  if (route.profile.id == kZainoGatewayProfileId && portalContext != null) {
+    void applyPortalSettings(Map<String, Object?>? settings) {
+      if (settings == null) return;
+      final temperature = (settings['temperature'] as num?)?.toDouble();
+      if (temperature != null) portalParams['temperature'] = temperature;
+      final maxOutput = (settings['maxOutputTokens'] as num?)?.toInt();
+      if (maxOutput != null) {
+        portalParams[route.profile.openAiApiMode ==
+                    DirectOpenAiApiMode.responses
+                ? 'max_output_tokens'
+                : 'max_tokens'] =
+            maxOutput;
+      }
+      if (settings['webSearch'] == true) portalWebSearch = true;
+      final effort = settings['reasoningEffort']?.toString();
+      if (effort != null && effort.isNotEmpty && reasoningEffort == null) {
+        portalParams['reasoning_effort'] = effort;
+      }
+    }
+
+    applyPortalSettings(portalContext.presetFor(route.binding.remoteModelId));
+    applyPortalSettings(portalConvSettings);
+  }
+  final effectiveEnableWebSearch = enableWebSearch || portalWebSearch;
   final useOnDeviceWebSearch =
-      enableWebSearch && webSearchMode == DirectWebSearchMode.onDevice;
+      effectiveEnableWebSearch && webSearchMode == DirectWebSearchMode.onDevice;
   if (useOnDeviceWebSearch) {
     final OnDeviceWebToolSessionFactory createWebTools = ref.read(
       onDeviceWebToolSessionFactoryProvider,
@@ -1243,18 +1325,19 @@ Future<void> _dispatchDirectRunFromChatWithTrackedOwner(
         messages: directMessages,
         // On-device search travels as local tools; the adapter's flag asks
         // for the provider's own search tool.
-        enableWebSearch: enableWebSearch && !useOnDeviceWebSearch,
+        enableWebSearch: effectiveEnableWebSearch && !useOnDeviceWebSearch,
         enableImageGeneration: enableImageGeneration,
         imageGenerationModel:
             route.profile.isOpenRouter && enableImageGeneration
             ? ref.read(appSettingsProvider).openRouterImageGenerationModel
             : null,
         tools: toolRuntime,
-        parameters:
-            route.profile.adapterKey == kOllamaAdapterKey ||
-                reasoningEffort == null
+        parameters: route.profile.adapterKey == kOllamaAdapterKey
             ? const <String, dynamic>{}
-            : <String, dynamic>{'reasoning_effort': reasoningEffort},
+            : <String, dynamic>{
+                ...portalParams,
+                'reasoning_effort': ?reasoningEffort,
+              },
       ),
     );
   } catch (error) {

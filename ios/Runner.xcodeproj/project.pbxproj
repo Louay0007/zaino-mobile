@@ -51,6 +51,7 @@
 		F1DBCF1D2E601A39004C2540 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F1DBCF132E601A39004C2540 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F1L10N012EE5500000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F1L10N002EE5500000000001 /* InfoPlist.strings */; };
 		F1L10N022EE5500000000001 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = F1L10N003EE5500000000001 /* Localizable.strings */; };
+		F1PRIV012EE5500000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F1PRIV002EE5500000000001 /* PrivacyInfo.xcprivacy */; };
 		F5C6B3C410DE632B01B4234F /* RealtimeAudioBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39A7D52A9D5DD70C376EABF2 /* RealtimeAudioBridge.swift */; };
 /* End PBXBuildFile section */
 
@@ -192,6 +193,7 @@
 		F1L10N202EE550000000000A /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		F1L10N202EE550000000000B /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
 		F1L10N202EE550000000000C /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/Localizable.strings; sourceTree = "<group>"; };
+		F1PRIV002EE5500000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -363,6 +365,7 @@
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
+				F1PRIV002EE5500000000001 /* PrivacyInfo.xcprivacy */,
 				F1L10N002EE5500000000001 /* InfoPlist.strings */,
 				F1L10N003EE5500000000001 /* Localizable.strings */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
@@ -570,6 +573,7 @@
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				F1L10N012EE5500000000001 /* InfoPlist.strings in Resources */,
 				F1L10N022EE5500000000001 /* Localizable.strings in Resources */,
+				F1PRIV012EE5500000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -24,7 +24,10 @@ bool isZainoGatewayProfileId(String id) => id == kZainoGatewayProfileId;
 ///
 /// Kept here rather than on the profile model so the reserved identity lives in
 /// exactly one place; [DirectConnectionProfile.isZainoGateway] forwards to it.
-bool isZainoGatewayConnection({required String adapterKey, required String baseUrl}) {
+bool isZainoGatewayConnection({
+  required String adapterKey,
+  required String baseUrl,
+}) {
   if (adapterKey != kOpenAiCompatibleAdapterKey) return false;
   final uri = Uri.tryParse(baseUrl.trim());
   if (uri == null) return false;
@@ -63,22 +66,35 @@ DirectConnectionProfile? buildZainoGatewayProfile({
     adapterKey: kOpenAiCompatibleAdapterKey,
     baseUrl: endpoint.apiBaseUrl,
     apiKey: account.apiKey,
-    tags: const <String>['zaino', 'gateway'],
     manualModelIds: aliases,
     enabled: true,
   );
 }
+
+/// Served aliases that are not chat models. The plan's model list carries
+/// the embedding/rerank endpoints alongside the chat ladder; they are not
+/// conversations and must never reach the chat model picker.
+const Set<String> kZainoNonChatAliases = <String>{
+  'embed',
+  'embed-query',
+  'rerank',
+};
 
 /// The aliases to offer, in ladder order, filtered to what the plan entitles.
 ///
 /// Aliases outside [kZainoTierAliases] are appended in the portal's order
 /// rather than dropped: the gateway can add a rung before this client ships,
 /// and hiding a model the customer is paying for is worse than showing one
-/// without marketing copy.
+/// without marketing copy. The known non-chat endpoints above are the one
+/// exclusion.
 List<String> _entitledAliases(ZainoGatewayUsage usage) {
-  final served = <String>{
-    for (final alias in usage.models) alias.trim().toLowerCase(),
-  }.where((alias) => alias.isNotEmpty).toSet();
+  final served =
+      <String>{for (final alias in usage.models) alias.trim().toLowerCase()}
+          .where(
+            (alias) =>
+                alias.isNotEmpty && !kZainoNonChatAliases.contains(alias),
+          )
+          .toSet();
   final ordered = <String>[
     for (final alias in kZainoTierAliases)
       if (served.contains(alias)) alias,

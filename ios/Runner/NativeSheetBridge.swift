@@ -408,6 +408,8 @@ private struct NativeModelSelectorOption {
     let avatarData: Data?
     let avatarHeaders: [String: String]
     let tags: [String]
+    let poweredBy: String?
+    let poweredByAvatarData: Data?
 
     init?(_ payload: [String: Any]) {
         guard
@@ -434,6 +436,8 @@ private struct NativeModelSelectorOption {
             }
             return tag
         }
+        poweredBy = payload["poweredBy"] as? String
+        poweredByAvatarData = (payload["poweredByAvatarBytes"] as? FlutterStandardTypedData)?.data
     }
 }
 
@@ -1024,6 +1028,8 @@ private extension PlatformNativeSheetModelOption {
         payload["avatarUrl"] = avatarUrl
         payload["avatarBytes"] = avatarBytes
         payload["tags"] = tags
+        payload["poweredBy"] = poweredBy
+        payload["poweredByAvatarBytes"] = poweredByAvatarBytes
         return payload
     }
 }
@@ -5490,6 +5496,9 @@ private final class NativeModelSelectorTableViewCell: UITableViewCell {
     private let avatarView = NativeModelAvatarView(side: 32)
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
+    private let poweredByImageView = UIImageView()
+    private let poweredByLabel = UILabel()
+    private let poweredByStack = UIStackView()
     private let tagsStack = UIStackView()
     private let textStack = UIStackView()
     private let pinImageView = UIImageView(image: UIImage(systemName: "pin.fill"))
@@ -5531,6 +5540,16 @@ private final class NativeModelSelectorTableViewCell: UITableViewCell {
         subtitleLabel.isHidden = subtitle.isEmpty
 
         configureTags(model.tags)
+
+        let poweredBy = model.poweredBy?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        poweredByLabel.text = poweredBy
+        poweredByImageView.image = model.poweredByAvatarData.flatMap(UIImage.init(data:))
+        poweredByStack.isHidden = poweredBy.isEmpty
+        if !poweredBy.isEmpty {
+            // The powered-by line replaces the tag chips: gateway tiers
+            // carry no tags of their own to show.
+            tagsStack.isHidden = true
+        }
 
         avatarView.configure(
             name: model.name,
@@ -5596,7 +5615,23 @@ private final class NativeModelSelectorTableViewCell: UITableViewCell {
         textStack.alignment = .fill
         textStack.addArrangedSubview(titleLabel)
         textStack.addArrangedSubview(subtitleLabel)
+        textStack.addArrangedSubview(poweredByStack)
         textStack.addArrangedSubview(tagsStack)
+        poweredByStack.translatesAutoresizingMaskIntoConstraints = false
+        poweredByStack.axis = .horizontal
+        poweredByStack.spacing = 4
+        poweredByStack.alignment = .center
+        poweredByStack.isHidden = true
+        poweredByImageView.translatesAutoresizingMaskIntoConstraints = false
+        poweredByImageView.contentMode = .scaleAspectFit
+        poweredByImageView.setContentHuggingPriority(.required, for: .horizontal)
+        poweredByImageView.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        poweredByImageView.heightAnchor.constraint(equalToConstant: 14).isActive = true
+        poweredByStack.addArrangedSubview(poweredByImageView)
+        poweredByLabel.font = .preferredFont(forTextStyle: .caption1)
+        poweredByLabel.textColor = NativeSheetTheme.shared.secondaryForeground
+        poweredByLabel.adjustsFontForContentSizeCategory = true
+        poweredByStack.addArrangedSubview(poweredByLabel)
         tagsStack.translatesAutoresizingMaskIntoConstraints = false
         tagsStack.axis = .horizontal
         tagsStack.spacing = 4

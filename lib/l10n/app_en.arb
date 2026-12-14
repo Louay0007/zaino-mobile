@@ -3920,6 +3920,18 @@
   "zainoScheduleNew": "New scheduled prompt",
   "zainoScheduleRunNow": "Run now",
   "zainoSchedulePromptHint": "Prompt to run on schedule",
+  "messageReport": "Report response",
+  "messageReported": "Thanks — we will review this response.",
+  "supportEmailLabel": "Support",
+  "@messageReport": {
+    "description": "Action label to report an assistant response."
+  },
+  "@messageReported": {
+    "description": "Confirmation after reporting a response."
+  },
+  "@supportEmailLabel": {
+    "description": "Label for the support email row on the About page."
+  },
   "poweredByModel": "Powered by {model}",
   "zainoManageSubscription": "Manage subscription",
   "zainoApiKeys": "API keys",
@@ -8934,7 +8946,7 @@
   "zainoSignInOpenPortal": "Open the sign-in page",
   "zainoSignInStartOver": "Get a new code",
   "zainoSignInWaiting": "Waiting for you to approve on the sign-in page…",
-  "zainoSignInFootnote": "The sign-in page opens in your browser. Approve the code there and this screen finishes on its own.",
+  "zainoSignInFootnote": "The sign-in page opens in your browser. Approve the code there and this screen finishes on its own. Your messages are sent to the Zaino Gateway and processed by the model provider serving your selected tier.",
   "zainoSignInNeedsPlan": "This account has no active plan. Choose one on the sign-in page, then try again.",
   "zainoSignInDenied": "The sign-in request was declined.",
   "zainoSignInExpired": "That code expired before it was approved.",
@@ -8973,7 +8985,7 @@
   "@zainoDeleteAccountConfirmTitle": {
     "description": "Title of the confirmation dialog shown before an account is permanently deleted."
   },
-  "zainoDeleteAccountConfirmBody": "This permanently deletes your account, chats, memories, projects, and scheduled prompts from Zaino. It cannot be undone. Chats stored only on this device are removed too.",
+  "zainoDeleteAccountConfirmBody": "This permanently deletes your account, chats, memories, projects, and scheduled prompts from Zaino. It cannot be undone. Chats stored only on this device are removed too. Deleting your account does not cancel a subscription — cancel it where you bought it to stop billing.",
   "@zainoDeleteAccountConfirmBody": {
     "description": "Body of the account deletion confirmation dialog, listing what is destroyed and that the action is irreversible."
   },

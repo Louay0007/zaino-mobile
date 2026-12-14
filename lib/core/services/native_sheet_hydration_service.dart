@@ -52,11 +52,10 @@ import '../utils/model_logos.dart';
 
 import 'package:zaino_core/utils/model_sort_utils.dart';
 import 'package:zaino_core/features/direct_connections/providers/direct_connection_providers.dart'
-    show
-        appleOnDeviceEnabledProvider,
-        applePccEnabledProvider,
-        applePccPlatformSupportedProvider,
-        directConnectionProfilesProvider;
+    show directConnectionProfilesProvider;
+import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_profiles.dart';
 
 import '../utils/native_sheet_utils.dart';
 import 'native_sheet_avatar_bytes_hydrator.dart';
@@ -68,7 +67,6 @@ import 'package:zaino_core/features/chat/server_speech/server_speech_providers.d
 import 'package:zaino_core/services/settings_service.dart';
 
 import '../../shared/theme/theme_providers.dart';
-import '../../shared/services/app_package_info.dart';
 import '../utils/account_display.dart';
 
 final nativeSheetHydrationServiceProvider =
@@ -78,6 +76,15 @@ final nativeSheetAvatarBytesHydratorProvider =
     Provider<NativeSheetAvatarBytesHydrator>(
       (_) => NativeSheetAvatarBytesHydrator(),
     );
+
+/// Gateway tier metadata for a minted model, or null for any other model.
+/// Provenance is the reserved profile id stamped at mint time, never the
+/// model id or name (either can be spoofed by a user-configured profile).
+ZainoTierAliasMeta? _gatewayTierMeta(Model model) {
+  if (model.metadata?['profileId'] != kZainoGatewayProfileId) return null;
+  final remoteId = model.metadata?['remoteModelId'];
+  return zainoAliasMeta(remoteId is String ? remoteId : '');
+}
 
 @visibleForTesting
 class NativeSheetHydrationGeneration {
@@ -108,7 +115,9 @@ class NativeSheetPresentationAdmission {
 }
 
 /// Reads a provider once; both `Ref.read` and `WidgetRef.read` fit.
-typedef NativeSheetProviderReader = T Function<T>(ProviderListenable<T> provider);
+typedef NativeSheetProviderReader = T Function<T>(
+  ProviderListenable<T> provider,
+);
 
 /// Which root rows the signed-in account is offered right now, read from the
 /// providers the Flutter Settings page watches.
@@ -123,6 +132,7 @@ NativeProfileRootVisibility readNativeProfileRootVisibility(
   showScheduledTasks: read(scheduledTasksEntryVisibleProvider),
   showPersonalConnections: read(personalConnectionsEntryVisibleProvider),
   showChatDataControls: read(chatDataControlsEntryVisibleProvider),
+  showGatewayScheduled: read(zainoGatewayAccountProvider).value != null,
 );
 
 /// Whom the account card atop the native Settings root is for, and what it
@@ -134,6 +144,7 @@ NativeProfileRootVisibility readNativeProfileRootVisibility(
 }) {
   return accountCardSummary(
     l10n,
+    zainoEmail: read(zainoGatewayAccountProvider).value?.email,
     signedInName: account?.displayName,
     accounts: read(openWebUiAccountsProvider).value ?? const [],
     hermesConnections: read(hermesConnectionsProvider),
@@ -145,28 +156,33 @@ NativeProfileRootVisibility readNativeProfileRootVisibility(
 
 /// The saved Open WebUI accounts besides the active one, read now; null
 /// when they could not be read.
-int? readNativeOtherAccountCount(NativeSheetProviderReader read) => read(
-  openWebUiAccountsProvider,
-).value?.where((entry) => !entry.isActive).length;
+int? readNativeOtherAccountCount(NativeSheetProviderReader read) =>
+    read(openWebUiAccountsProvider).value
+        ?.where((entry) => !entry.isActive)
+        .length;
+
+/// The entitled gateway aliases as picker labels, in ladder order. Falls
+/// back to the full ladder while usage has not landed yet.
+List<String> _gatewayModelLabels(NativeSheetProviderReader read) {
+  final served = read(zainoGatewayUsageProvider).value?.models;
+  return <String>[
+    for (final alias in kZainoTierAliases)
+      if (served == null || served.contains(alias)) zainoAliasMeta(alias).label,
+  ];
+}
 
 /// The native Accounts page, read now.
 NativeSheetDetailConfig readNativeAccountsDetail(
   NativeSheetProviderReader read,
-  AppLocalizations l10n,
-) {
-  // The Apple toggles default to on: only where Apple Intelligence can exist
-  // are they rows.
-  final apple = read(applePccPlatformSupportedProvider);
+  AppLocalizations l10n, {
+  Uint8List? avatarBytes,
+}) {
+  final gateway = read(zainoGatewayAccountProvider).value;
   return buildNativeAccountsDetail(
     l10n,
-    accounts: read(openWebUiAccountsProvider).value,
-    hermesConnections: read(hermesConnectionsProvider),
-    hermesInUseId: read(hermesEnabledProvider)
-        ? read(hermesActiveConnectionIdProvider)
-        : null,
-    directProfiles: read(directConnectionProfilesProvider).value,
-    appleOnDevice: apple && read(appleOnDeviceEnabledProvider),
-    applePcc: apple && read(applePccEnabledProvider),
+    gatewayEmail: gateway?.email,
+    gatewayModelLabels: _gatewayModelLabels(read),
+    gatewayAvatarBytes: avatarBytes,
   );
 }
 
@@ -204,7 +220,9 @@ nativeHydratedServerReasoningEffort({
   final policy = model.explicitlyRejectsReasoningEffort
       ? ReasoningEffortPolicy.unsupported
       : ReasoningEffortPolicy.generic;
-  final fallback = model.advertisesReasoningEffort ? personalizationEffort : null;
+  final fallback = model.advertisesReasoningEffort
+      ? personalizationEffort
+      : null;
   return (
     policy: policy,
     value:
@@ -280,6 +298,7 @@ class NativeSheetHydrationService {
         l10n,
         account: root.account,
         visibility: readNativeProfileRootVisibility(_ref.read),
+        gatewaySignedIn: _ref.read(zainoGatewayAccountProvider).value != null,
         card: switch (readNativeAccountCard(
           _ref.read,
           l10n,
@@ -410,6 +429,12 @@ class NativeSheetHydrationService {
       final logoIds = {
         for (final model in orderedModels)
           ?modelLogoIdFromUrl(resolveModelIconUrlForModel(api, model)),
+        // Powered-by maker marks (Claude / Codex) for gateway tiers,
+        // rasterized alongside the row avatars.
+        for (final model in orderedModels)
+          if (_gatewayTierMeta(model)?.poweredByLogoId case final String id
+              when id.isNotEmpty)
+            id,
       };
       final rendered = await Future.wait(
         logoIds.map((id) => rasterizeModelLogo(id, color: logoInk)),
@@ -429,6 +454,16 @@ class NativeSheetHydrationService {
               tags: model.modelTags,
             );
           }
+          final tierMeta = _gatewayTierMeta(model);
+          final poweredBy =
+              (tierMeta != null && tierMeta.poweredByModel.isNotEmpty)
+              ? AppLocalizations.of(context)!
+                    .poweredByModel(tierMeta.poweredByModel)
+              : null;
+          final poweredByAvatarBytes =
+              (tierMeta != null && tierMeta.poweredByLogoId.isNotEmpty)
+              ? logoBytes[tierMeta.poweredByLogoId]
+              : null;
           final avatarUrl = resolveModelIconUrlForModel(api, model);
           // A system symbol is UIKit's to draw, so hand the native sheet the
           // symbol name instead of an image reference it cannot fetch.
@@ -440,6 +475,8 @@ class NativeSheetHydrationService {
               subtitle: model.description,
               sfSymbol: symbolName,
               tags: model.modelTags,
+              poweredBy: poweredBy,
+              poweredByAvatarBytes: poweredByAvatarBytes,
             );
           }
           final logoId = modelLogoIdFromUrl(avatarUrl);
@@ -450,6 +487,8 @@ class NativeSheetHydrationService {
               subtitle: model.description,
               avatarBytes: logoBytes[logoId],
               tags: model.modelTags,
+              poweredBy: poweredBy,
+              poweredByAvatarBytes: poweredByAvatarBytes,
             );
           }
           final avatarHeaders = avatarUrl == null
@@ -463,6 +502,8 @@ class NativeSheetHydrationService {
             avatarUrl: avatarUrl,
             avatarHeaders: avatarHeaders,
             tags: model.modelTags,
+            poweredBy: poweredBy,
+            poweredByAvatarBytes: poweredByAvatarBytes,
           );
         }),
       ];
@@ -663,7 +704,19 @@ class NativeSheetHydrationService {
       case nativeAccountsDetailId:
         // As they are now: the Direct providers may have been read since the
         // sheet opened, and a pushed page comes back to this one.
-        final accounts = readNativeAccountsDetail(_ref.read, l10n);
+        // Rebuild with the Zaino mark bytes, as the pill supplied at
+        // presentation: without them this row falls back to the app-icon
+        // asset, which the sheet template-renders into a solid square.
+        final accounts = readNativeAccountsDetail(
+          _ref.read,
+          l10n,
+          avatarBytes: _ref.read(zainoGatewayAccountProvider).value == null
+              ? null
+              : await rasterizeModelLogo(
+                  kZainoGatewayLogoId,
+                  color: ctx.zainoTheme.textPrimary,
+                ),
+        );
         await NativeSheetBridge.instance.applyDetailPatch(
           detailId: nativeAccountsDetailId,
           title: accounts.title,
@@ -735,37 +788,13 @@ class NativeSheetHydrationService {
     String detailId = NativeSheetRoutes.about,
   }) async {
     try {
-      // Hermes-only has no Open WebUI server, so skip the server lookup and omit
-      // the server name/version rows entirely.
-      final hermesOnly = _ref.read(hermesOnlyModeProvider);
-      final packageInfo = await _ref.read(packageInfoProvider.future);
-      final about = hermesOnly
-          ? null
-          : await _ref.read(serverAboutInfoProvider.future);
-      if (!context.mounted) return;
-
-      final appVersionLabel = packageInfo.buildNumber.isEmpty
-          ? packageInfo.version
-          : '${packageInfo.version} (${packageInfo.buildNumber})';
-      final serverName = about?.name ?? l10n.serverInfoUnavailable;
-      final serverVersion = about == null
-          ? l10n.serverInfoUnavailable
-          : about.latestVersion != null &&
-                about.latestVersion!.trim().isNotEmpty &&
-                about.latestVersion!.trim() != about.version.trim()
-          ? '${about.version} · ${l10n.latestVersionLabel}: ${about.latestVersion}'
-          : about.version;
-
+      // About is static product copy (display version + company): no
+      // package or server lookup to wait on.
       await _applyNativeDetail(
         NativeSheetDetailConfig(
           id: detailId,
           title: l10n.aboutApp,
-          items: buildNativeAboutItems(
-            l10n,
-            appVersion: appVersionLabel,
-            serverName: hermesOnly ? null : serverName,
-            serverVersion: hermesOnly ? null : serverVersion,
-          ),
+          items: buildNativeAboutItems(l10n),
         ),
       );
     } catch (error, stackTrace) {

@@ -597,6 +597,8 @@ class PlatformNativeSheetModelOption {
     this.avatarBytes,
     required this.avatarHeaders,
     required this.tags,
+    this.poweredBy,
+    this.poweredByAvatarBytes,
   });
 
   String id;
@@ -607,6 +609,11 @@ class PlatformNativeSheetModelOption {
   Uint8List? avatarBytes;
   Map<String, String> avatarHeaders;
   List<String> tags;
+
+  /// "Powered by …" attribution line for gateway tiers, with the upstream
+  /// maker's logo rasterized into [poweredByAvatarBytes].
+  String? poweredBy;
+  Uint8List? poweredByAvatarBytes;
 }
 
 class PlatformNativeSheetModelSelectorRequest {

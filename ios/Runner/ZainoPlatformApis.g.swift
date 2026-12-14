@@ -2093,6 +2093,10 @@ struct PlatformNativeSheetModelOption: Hashable, CustomStringConvertible {
   var avatarBytes: FlutterStandardTypedData? = nil
   var avatarHeaders: [String: String]
   var tags: [String]
+  /// "Powered by …" attribution line for gateway tiers, with the upstream
+  /// maker's logo rasterized into [poweredByAvatarBytes].
+  var poweredBy: String? = nil
+  var poweredByAvatarBytes: FlutterStandardTypedData? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -2105,6 +2109,8 @@ struct PlatformNativeSheetModelOption: Hashable, CustomStringConvertible {
     let avatarBytes: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[5])
     let avatarHeaders = pigeonVar_list[6] as! [String: String]
     let tags = pigeonVar_list[7] as! [String]
+    let poweredBy: String? = nilOrValue(pigeonVar_list[8])
+    let poweredByAvatarBytes: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[9])
 
     return PlatformNativeSheetModelOption(
       id: id,
@@ -2114,7 +2120,9 @@ struct PlatformNativeSheetModelOption: Hashable, CustomStringConvertible {
       avatarUrl: avatarUrl,
       avatarBytes: avatarBytes,
       avatarHeaders: avatarHeaders,
-      tags: tags
+      tags: tags,
+      poweredBy: poweredBy,
+      poweredByAvatarBytes: poweredByAvatarBytes
     )
   }
   func toList() -> [Any?] {
@@ -2127,13 +2135,15 @@ struct PlatformNativeSheetModelOption: Hashable, CustomStringConvertible {
       avatarBytes,
       avatarHeaders,
       tags,
+      poweredBy,
+      poweredByAvatarBytes,
     ]
   }
   static func == (lhs: PlatformNativeSheetModelOption, rhs: PlatformNativeSheetModelOption) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return ZainoPlatformApisPigeonInternal.deepEquals(lhs.id, rhs.id) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.name, rhs.name) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.subtitle, rhs.subtitle) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.sfSymbol, rhs.sfSymbol) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.avatarUrl, rhs.avatarUrl) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.avatarBytes, rhs.avatarBytes) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.avatarHeaders, rhs.avatarHeaders) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.tags, rhs.tags)
+    return ZainoPlatformApisPigeonInternal.deepEquals(lhs.id, rhs.id) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.name, rhs.name) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.subtitle, rhs.subtitle) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.sfSymbol, rhs.sfSymbol) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.avatarUrl, rhs.avatarUrl) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.avatarBytes, rhs.avatarBytes) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.avatarHeaders, rhs.avatarHeaders) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.tags, rhs.tags) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.poweredBy, rhs.poweredBy) && ZainoPlatformApisPigeonInternal.deepEquals(lhs.poweredByAvatarBytes, rhs.poweredByAvatarBytes)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -2146,10 +2156,12 @@ struct PlatformNativeSheetModelOption: Hashable, CustomStringConvertible {
     ZainoPlatformApisPigeonInternal.deepHash(value: avatarBytes, hasher: &hasher)
     ZainoPlatformApisPigeonInternal.deepHash(value: avatarHeaders, hasher: &hasher)
     ZainoPlatformApisPigeonInternal.deepHash(value: tags, hasher: &hasher)
+    ZainoPlatformApisPigeonInternal.deepHash(value: poweredBy, hasher: &hasher)
+    ZainoPlatformApisPigeonInternal.deepHash(value: poweredByAvatarBytes, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformNativeSheetModelOption(id: \(String(describing: id)), name: \(String(describing: name)), subtitle: \(String(describing: subtitle)), sfSymbol: \(String(describing: sfSymbol)), avatarUrl: \(String(describing: avatarUrl)), avatarBytes: \(String(describing: avatarBytes)), avatarHeaders: \(String(describing: avatarHeaders)), tags: \(String(describing: tags)))"
+    return "PlatformNativeSheetModelOption(id: \(String(describing: id)), name: \(String(describing: name)), subtitle: \(String(describing: subtitle)), sfSymbol: \(String(describing: sfSymbol)), avatarUrl: \(String(describing: avatarUrl)), avatarBytes: \(String(describing: avatarBytes)), avatarHeaders: \(String(describing: avatarHeaders)), tags: \(String(describing: tags)), poweredBy: \(String(describing: poweredBy)), poweredByAvatarBytes: \(String(describing: poweredByAvatarBytes)))"
   }
 }
 

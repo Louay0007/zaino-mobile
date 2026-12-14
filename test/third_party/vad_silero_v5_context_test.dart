@@ -2,10 +2,14 @@ import 'dart:typed_data';
 
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 // The fix lives in the vendored package (third_party/vad); its model needs
 // onnxruntime, which tests cannot load, so the framing is tested on its own.
-// ignore: implementation_imports
-import 'package:vad/src/platform/native/inference/silero_v5_context.dart';
+// Imported by path, not package:vad: the app build stubs VAD out (see
+// lib/features/chat/services/vad_engine_stub.dart) and no longer depends
+// on the package, but the vendored source is still the code under test.
+// ignore: avoid_relative_lib_imports
+import '../../third_party/vad/lib/src/platform/native/inference/silero_v5_context.dart';
 
 /// Silero v5 scores each 512-sample frame with the last 64 samples of the
 /// frame before it in front, as the reference implementation does (#752).

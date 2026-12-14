@@ -13,7 +13,7 @@ instead.
 | Flutter SDK | Flutter `3.47.0` or newer, with Dart `3.13.0` or newer |
 | Android | Java 17+, AGP 9.1.0, KGP 2.4.0, Gradle 9.3.1, Android SDK 36, Android 7.0+ (API 24) at runtime |
 | iOS | Xcode with an iOS 16.0+ deployment target |
-| Backend | An Open WebUI instance, an OpenAI-compatible API, an Ollama endpoint, or a Hermes server |
+| Backend | The Zaino Gateway (`api.zaino-ai.com`) — the only backend this build signs in to. Retained Open WebUI/Ollama/Hermes transports exist in the tree but are not offered during onboarding (see README "Retained code") |
 
 Apple On-Device requires Xcode 26 and an iOS 26 device that supports Apple
 Intelligence. It uses the local SystemLanguageModel with a 4K context window;

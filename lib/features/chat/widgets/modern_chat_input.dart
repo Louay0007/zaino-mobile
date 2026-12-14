@@ -3432,8 +3432,9 @@ class _ModernChatInputState extends ConsumerState<ModernChatInput>
 
     final bool hasComposerFocus = _hasComposerFocus;
     final bool isActive = hasComposerFocus || _hasText || _isRecording;
-    final Color placeholderColor = context.zainoTheme.textSecondary
-        .withValues(alpha: 0.5);
+    final Color placeholderColor = context.zainoTheme.textSecondary.withValues(
+      alpha: 0.5,
+    );
     final Color placeholderBase = placeholderColor;
     final Color placeholderFocused = placeholderColor;
     final List<Widget> quickPills = <Widget>[];
@@ -3603,8 +3604,7 @@ class _ModernChatInputState extends ConsumerState<ModernChatInput>
     final bool showQueueAction =
         _hasText && isGenerating && ref.watch(chatDraftQueueOfferProvider);
     final bool showCompactComposer =
-        zainoSystemControlScaleOf(context) <=
-            _maxCompactComposerControlScale &&
+        zainoSystemControlScaleOf(context) <= _maxCompactComposerControlScale &&
         quickPills.isEmpty &&
         !_isMultiline &&
         !showQueueAction &&
@@ -4425,10 +4425,7 @@ class _ModernChatInputState extends ConsumerState<ModernChatInput>
   Widget _buildDictationStopButton({double? size}) {
     final theme = context.zainoTheme;
     final baseSize = size ?? TouchTarget.minimum;
-    final buttonSize = zainoScaledControlExtent(
-      context,
-      baseExtent: baseSize,
-    );
+    final buttonSize = zainoScaledControlExtent(context, baseExtent: baseSize);
     final iconSize = zainoScaledIconExtent(context, IconSize.medium);
     final background = theme.surfaceContainerHighest.withValues(alpha: 0.96);
     final border = theme.cardBorder.withValues(alpha: 0.75);
@@ -4759,9 +4756,7 @@ class _ModernChatInputState extends ConsumerState<ModernChatInput>
       child: ZainoSystemAdaptiveIcon(
         Platform.isIOS ? CupertinoIcons.arrow_up : Icons.arrow_upward_rounded,
         size: primaryIconSize,
-        color: context.zainoTheme.textPrimary.withValues(
-          alpha: Alpha.disabled,
-        ),
+        color: context.zainoTheme.textPrimary.withValues(alpha: Alpha.disabled),
       ),
     );
   }

@@ -1,4 +1,6 @@
 import '../../../models/model.dart';
+import '../../zaino_gateway/models/zaino_gateway_models.dart';
+import '../../zaino_gateway/services/zaino_gateway_profiles.dart';
 
 /// Avatar URL scheme for a bundled models.dev logo: `modellogo:<id>`.
 const String kModelLogoUrlScheme = 'modellogo:';
@@ -103,8 +105,13 @@ ModelLogoCatalog? installedModelLogoCatalog;
 /// The avatar URL for a Direct [model] minted by this device, or `null`
 /// when no catalog is installed or its maker and provider are both unknown.
 String? directModelLogoAvatarUrl(Model model) {
-  final catalog = installedModelLogoCatalog;
   final metadata = model.metadata;
+  // Gateway tiers wear the Zaino mark: their ids are aliases with no maker
+  // to resolve, and the catalog must not guess one from the alias name.
+  if (metadata?['profileId'] == kZainoGatewayProfileId) {
+    return '$kModelLogoUrlScheme$kZainoGatewayLogoId';
+  }
+  final catalog = installedModelLogoCatalog;
   final remoteId = metadata?['remoteModelId'];
   if (catalog == null || remoteId is! String) return null;
   final logo = catalog.logoFor(

@@ -85,6 +85,24 @@ bool isDirectConnectionsLocation(String location) {
 bool isDirectOnlyAppLocation(String location) =>
     _isAccountlessBackendLocation(location);
 
+bool _isGatewayAllowedLocation(String location) {
+  final path = location.split('?').first;
+  return path == Routes.chat ||
+      path.startsWith('/folder/') ||
+      path == Routes.notes ||
+      path.startsWith('${Routes.notes}/') ||
+      path == Routes.profile ||
+      path == Routes.personalization ||
+      path == Routes.audioSettings ||
+      path == Routes.voiceProviderSettings ||
+      path == Routes.appearanceSettings ||
+      path == Routes.chatSettings ||
+      path == Routes.dataConnectionSettings ||
+      path == Routes.notificationSettings ||
+      path == Routes.about ||
+      path == Routes.zainoScheduledTasks;
+}
+
 String incompleteHermesDestination({
   required bool secretsLoading,
   bool activeServerLoading = false,
@@ -141,7 +159,8 @@ String? resolveRouteRedirect(String location, ProviderRead read) {
   // The debug override stays out of this: router-policy tests set it to model
   // "signed in" while asserting the Open WebUI and Hermes branches, and those
   // cases deliberately configure Direct as unusable.
-  final gatewayIsTransport = debugZainoSignedInOverride == null && gatewaySignedIn;
+  final gatewayIsTransport =
+      debugZainoSignedInOverride == null && gatewaySignedIn;
   final directUsable =
       gatewayIsTransport ||
       (!directProfiles.isLoading &&
@@ -212,7 +231,17 @@ String? resolveRouteRedirect(String location, ProviderRead read) {
   // to rebuild, and running them is what sent a signed-in phone to the server
   // chooser and to the retired Direct setup screen.
   if (gatewayIsTransport) {
-    if (isAuthLocation(location) || location == Routes.splash) return Routes.chat;
+    if (isAuthLocation(location) || location == Routes.splash) {
+      return Routes.chat;
+    }
+    // Signed-in gateway installs render only the Zaino surface: chat,
+    // folders, notes, and the app-local settings below. Everything the
+    // retained platform owned (servers, Hermes, user connections,
+    // workspace, terminal, channels, Open WebUI automations/data) is
+    // not reachable by deep link either — its routes are gone.
+    if (!_isGatewayAllowedLocation(location)) {
+      return Routes.chat;
+    }
     return null;
   }
 

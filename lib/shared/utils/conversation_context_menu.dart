@@ -15,8 +15,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zaino/core/services/haptic_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:zaino_core/features/chat/providers/chat_providers.dart'
-    as chat;
+import 'package:zaino_core/features/chat/providers/chat_providers.dart' as chat;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:zaino/shared/utils/ui_utils.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_chat_sync.dart';
 import 'package:zaino/features/chat/widgets/chat_share_sheet.dart';
 import 'package:zaino/features/navigation/widgets/folder_tree_guides.dart';
 
@@ -357,6 +360,15 @@ List<ZainoContextMenuAction> buildConversationActionsWithFolders({
         onBeforeClose: () => ZainoHaptics.selectionClick(),
         onSelected: shareConversation,
       ),
+    if (ref.read(zainoGatewayAccountProvider).value != null)
+      ZainoContextMenuAction(
+        cupertinoIcon: CupertinoIcons.link,
+        sfSymbol: 'link',
+        materialIcon: Icons.link_rounded,
+        label: l10n.createShareLink,
+        onBeforeClose: () => ZainoHaptics.selectionClick(),
+        onSelected: () => _createGatewayShareLink(context, ref, selectionId),
+      ),
     ZainoContextMenuAction(
       cupertinoIcon: CupertinoIcons.pencil,
       sfSymbol: 'pencil',
@@ -409,6 +421,35 @@ class _ConversationMoveTarget {
   const _ConversationMoveTarget({required this.folderId});
 
   final String? folderId;
+}
+
+/// Creates a portal share link for a gateway conversation and copies it.
+/// The conversation is mirrored first, so a chat that only exists locally
+/// still gets a working link.
+Future<void> _createGatewayShareLink(
+  BuildContext context,
+  WidgetRef ref,
+  String selectionId,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  try {
+    final rawId = ChatStorageIdentity.parse(selectionId).rawId;
+    final portalId = await ref
+        .read(zainoGatewayChatSyncProvider)
+        .ensurePortalConversationId(rawId);
+    if (portalId == null) throw StateError('no portal conversation');
+    final account = ref.read(zainoGatewayAccountProvider).value;
+    if (account == null) throw StateError('not signed in');
+    final created = await ref
+        .read(zainoGatewayClientProvider)
+        .createPortalShare(apiKey: account.apiKey, conversationId: portalId);
+    await Clipboard.setData(ClipboardData(text: created.url));
+    if (!context.mounted) return;
+    UiUtils.showMessage(context, l10n.copiedToClipboard);
+  } catch (_) {
+    if (!context.mounted) return;
+    await _showConversationError(context, l10n.errorMessage);
+  }
 }
 
 Future<void> _moveConversation(

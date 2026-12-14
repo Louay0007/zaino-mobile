@@ -85,17 +85,17 @@
 	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
+		<!-- NSAllowsArbitraryLoads is deliberately absent. App Review rejects a
+		     blanket ATS bypass (Guideline 5.1.1 / 2.5.1), and the gateway is
+		     HTTPS-only. Local-network servers (Ollama, MCP) are covered by the
+		     narrower key below, which Apple permits for exactly this case. -->
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Zaino AI uses the camera to take photos or videos you choose to share in chats. For example, you can snap a photo of a document and attach it to a message.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Zaino AI uses your local network to connect to model providers and configured MCP tool servers.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Zaino AI uses your location to keep location-aware chats and prompts up to date. When enabled, your current location may be sent to and stored with your account on your connected server.</string>
+	<string>Zaino AI uses your local network to connect to AI servers running on your own network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Zaino AI uses your location to keep location-aware chats and prompts up to date. When enabled, your current location may be sent to and stored with your account on your connected server.</string>
 	<key>NSMicrophoneUsageDescription</key>

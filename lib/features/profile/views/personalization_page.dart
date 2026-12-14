@@ -10,6 +10,8 @@ import 'package:zaino_core/models/model.dart';
 import 'package:zaino_core/models/server_user_settings.dart';
 import 'package:zaino_core/models/server_memory.dart';
 
+import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
 import 'package:zaino_core/providers/app_providers.dart';
 
 import '../../../core/services/haptic_service.dart';
@@ -64,6 +66,8 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
     final appSettings = ref.watch(appSettingsProvider);
     final modelsAsync = ref.watch(modelsProvider);
     final hasOpenWebUiAccount = ref.watch(openWebUiAccountAvailableProvider);
+    final gatewaySignedIn =
+        ref.watch(zainoGatewayAccountProvider).value != null;
     // Only an explicit denial hides memories; while the permission loads or
     // cannot be read the section stays, and the server enforces the answer.
     final memoriesPermitted = ref
@@ -86,6 +90,12 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
           currentModelId: appSettings.openRouterImageGenerationModel,
           modelsAsync: modelsAsync,
         ),
+        if (gatewaySignedIn) ...[
+          settingsSectionGap,
+          _buildPortalInstructionsSection(context, ref),
+          settingsSectionGap,
+          _buildGatewayMemorySection(context, ref),
+        ],
         if (hasOpenWebUiAccount) ...[
           settingsSectionGap,
           _buildSystemPromptSection(
@@ -210,6 +220,272 @@ class _PersonalizationPageState extends ConsumerState<PersonalizationPage> {
       },
       orElse: () => const SizedBox.shrink(),
     );
+  }
+
+  /// Portal custom instructions (about/style), the same fields the web
+  /// pipeline composes into every turn. Shown instead of the Open WebUI
+  /// system-prompt editor for gateway installs.
+  Widget _buildPortalInstructionsSection(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final instructions =
+        ref.watch(zainoPortalContextProvider).value?.instructions ??
+        const ZainoPortalInstructions();
+    Widget tile(
+      String title,
+      String value,
+      Future<void> Function(String) save,
+    ) {
+      return CustomizationTile(
+        leading: SettingsIconBadge(
+          icon: UiUtils.platformIcon(
+            ios: CupertinoIcons.person_crop_circle_badge_checkmark,
+            android: Icons.person_outline,
+          ),
+          color: context.zainoTheme.buttonPrimary,
+        ),
+        title: title,
+        subtitle: _previewText(context, value),
+        onTap: () => _showTextEditorSheet(
+          context,
+          title: title,
+          description: title,
+          initialValue: value,
+          hintText: title,
+          onSave: save,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        tile(
+          l10n.portalInstructionsAboutTitle,
+          instructions.aboutUser,
+          (value) => _savePortalInstructions(ref, aboutUser: value),
+        ),
+        const SizedBox(height: Spacing.sm),
+        tile(
+          l10n.portalInstructionsStyleTitle,
+          instructions.responseStyle,
+          (value) => _savePortalInstructions(ref, responseStyle: value),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _savePortalInstructions(
+    WidgetRef ref, {
+    String? aboutUser,
+    String? responseStyle,
+  }) async {
+    final account = ref.read(zainoGatewayAccountProvider).value;
+    if (account == null) throw StateError('Not signed in');
+    await ref
+        .read(zainoGatewayClientProvider)
+        .savePortalInstructions(
+          apiKey: account.apiKey,
+          aboutUser: aboutUser,
+          responseStyle: responseStyle,
+        );
+    await ref.read(zainoPortalContextProvider.notifier).refresh();
+  }
+
+  /// Portal memories for gateway installs — the same rows the web
+  /// pipeline warns the model about, managed instead of Open WebUI's.
+  Widget _buildGatewayMemorySection(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return ref
+        .watch(zainoPortalMemoriesProvider)
+        .when(
+          loading: () => _buildLoadingTile(context, title: l10n.memoryTitle),
+          error: (_, _) => _buildErrorTile(
+            context,
+            title: l10n.memoryTitle,
+            subtitle: l10n.errorMessage,
+          ),
+          data: (memories) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CustomizationTile(
+                leading: SettingsIconBadge(
+                  icon: UiUtils.platformIcon(
+                    ios: CupertinoIcons.add_circled,
+                    android: Icons.add_circle_outline,
+                  ),
+                  color: context.zainoTheme.buttonPrimary,
+                ),
+                title: l10n.addMemory,
+                subtitle: l10n.manageMemoriesDescription,
+                onTap: () => _showTextEditorSheet(
+                  context,
+                  title: l10n.addMemory,
+                  description: l10n.memoryEditorDescription,
+                  initialValue: '',
+                  hintText: l10n.memoryHint,
+                  onSave: (value) async {
+                    final added = await ref
+                        .read(zainoPortalMemoriesProvider.notifier)
+                        .add(value);
+                    if (!added) throw StateError('memory refused');
+                  },
+                ),
+              ),
+              if (memories.isEmpty) ...[
+                const SizedBox(height: Spacing.md),
+                Text(
+                  l10n.noMemoriesSaved,
+                  style: context.zainoTheme.bodyMedium?.copyWith(
+                    color: context.zainoTheme.sidebarForeground.withValues(
+                      alpha: 0.75,
+                    ),
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: Spacing.sm),
+                for (var i = 0; i < memories.length; i++) ...[
+                  CustomizationTile(
+                    leading: SettingsIconBadge(
+                      icon: UiUtils.platformIcon(
+                        ios: CupertinoIcons.quote_bubble,
+                        android: Icons.notes_rounded,
+                      ),
+                      color: context.zainoTheme.buttonPrimary,
+                    ),
+                    title: _truncateMemory(memories[i].content),
+                    subtitle: _gatewayMemorySubtitle(context, memories[i]),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ZainoIconButton(
+                          tooltip: l10n.pin,
+                          onPressed: () => ref
+                              .read(zainoPortalMemoriesProvider.notifier)
+                              .patch(
+                                memories[i].id,
+                                pinned: !memories[i].pinned,
+                              ),
+                          icon: UiUtils.platformIcon(
+                            ios: memories[i].pinned
+                                ? CupertinoIcons.pin_fill
+                                : CupertinoIcons.pin,
+                            android: Icons.push_pin_outlined,
+                          ),
+                          iconColor: context.zainoTheme.buttonPrimary,
+                        ),
+                        ZainoIconButton(
+                          tooltip: l10n.deleteMemory,
+                          onPressed: () => _confirmDeleteGatewayMemory(
+                            context,
+                            ref,
+                            memories[i],
+                          ),
+                          icon: UiUtils.platformIcon(
+                            ios: CupertinoIcons.delete_simple,
+                            android: Icons.delete_outline,
+                          ),
+                          iconColor: context.zainoTheme.error,
+                        ),
+                      ],
+                    ),
+                    showChevron: false,
+                    onTap: () => _showTextEditorSheet(
+                      context,
+                      title: l10n.editMemory,
+                      description: l10n.memoryEditorDescription,
+                      initialValue: memories[i].content,
+                      hintText: l10n.memoryHint,
+                      onSave: (value) => ref
+                          .read(zainoPortalMemoriesProvider.notifier)
+                          .patch(memories[i].id, content: value),
+                    ),
+                  ),
+                  if (i != memories.length - 1)
+                    const SizedBox(height: Spacing.xs),
+                ],
+                const SizedBox(height: Spacing.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AdaptiveButton.child(
+                    onPressed: () => _confirmClearGatewayMemories(context, ref),
+                    style: AdaptiveButtonStyle.plain,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          UiUtils.platformIcon(
+                            ios: CupertinoIcons.clear_circled,
+                            android: Icons.clear_all,
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.xs),
+                        Text(l10n.clearAllMemories),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+  }
+
+  String _gatewayMemorySubtitle(
+    BuildContext context,
+    ZainoPortalMemory memory,
+  ) {
+    final parts = <String>[
+      if (memory.category != null && memory.category!.isNotEmpty)
+        memory.category!,
+      if (memory.createdAt != null)
+        DateFormat.yMMMd().add_jm().format(memory.createdAt!),
+    ];
+    return parts.join(' · ');
+  }
+
+  Future<void> _confirmDeleteGatewayMemory(
+    BuildContext context,
+    WidgetRef ref,
+    ZainoPortalMemory memory,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await ThemedDialogs.confirm(
+      context,
+      title: l10n.deleteMemory,
+      message: _truncateMemory(memory.content),
+      confirmText: l10n.deleteMemory,
+      isDestructive: true,
+    );
+    if (!confirmed) return;
+    try {
+      await ref.read(zainoPortalMemoriesProvider.notifier).remove(memory.id);
+    } catch (_) {
+      if (context.mounted) {
+        UiUtils.showMessage(context, l10n.errorMessage);
+      }
+    }
+  }
+
+  Future<void> _confirmClearGatewayMemories(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await ThemedDialogs.confirm(
+      context,
+      title: l10n.clearAllMemories,
+      message: l10n.clearAllMemoriesDescription,
+      confirmText: l10n.clearAllMemories,
+      isDestructive: true,
+    );
+    if (!confirmed) return;
+    try {
+      await ref.read(zainoPortalMemoriesProvider.notifier).clearAll();
+    } catch (_) {
+      if (context.mounted) {
+        UiUtils.showMessage(context, l10n.errorMessage);
+      }
+    }
   }
 
   Widget _buildSystemPromptSection(

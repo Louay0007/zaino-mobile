@@ -13,6 +13,8 @@ import '../../../shared/widgets/markdown/streaming_markdown_widget.dart';
 import '../../../shared/widgets/markdown/renderer/markdown_style.dart';
 
 import 'package:zaino_core/models/chat_comparison.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_chat_sync.dart';
 import 'package:zaino_core/models/chat_message.dart';
 import 'package:zaino_core/models/message_voice.dart';
 import 'package:zaino_core/features/web_search/services/direct_web_search_mode.dart';
@@ -1644,7 +1646,8 @@ class _AssistantMessageWidgetState extends ConsumerState<AssistantMessageWidget>
         if (!cleared) {
           AdaptiveSnackBar.show(
             context,
-            message: AppLocalizations.of(context)!.reasoningEffortClearIncomplete,
+            message: AppLocalizations.of(context)!
+                .reasoningEffortClearIncomplete,
             type: AdaptiveSnackBarType.warning,
           );
         }
@@ -2672,6 +2675,40 @@ class _AssistantMessageWidgetState extends ConsumerState<AssistantMessageWidget>
             : null,
         sfSymbol: 'doc.on.doc',
       ),
+      if (!widget.readOnly &&
+          _responseCompleted &&
+          ref.watch(zainoGatewayAccountProvider).value != null) ...[
+        _AssistantFooterAction(
+          id: 'feedback-up',
+          icon: Platform.isIOS
+              ? (_currentFeedback == 'up'
+                    ? CupertinoIcons.hand_thumbsup_fill
+                    : CupertinoIcons.hand_thumbsup)
+              : (_currentFeedback == 'up'
+                    ? Icons.thumb_up
+                    : Icons.thumb_up_outlined),
+          label: l10n.messageFeedbackUp,
+          onTap: () => unawaited(_setFeedback('up')),
+          sfSymbol: _currentFeedback == 'up'
+              ? 'hand.thumbsup.fill'
+              : 'hand.thumbsup',
+        ),
+        _AssistantFooterAction(
+          id: 'feedback-down',
+          icon: Platform.isIOS
+              ? (_currentFeedback == 'down'
+                    ? CupertinoIcons.hand_thumbsdown_fill
+                    : CupertinoIcons.hand_thumbsdown)
+              : (_currentFeedback == 'down'
+                    ? Icons.thumb_down
+                    : Icons.thumb_down_outlined),
+          label: l10n.messageFeedbackDown,
+          onTap: () => unawaited(_setFeedback('down')),
+          sfSymbol: _currentFeedback == 'down'
+              ? 'hand.thumbsdown.fill'
+              : 'hand.thumbsdown',
+        ),
+      ],
       if (shouldShowTtsButton)
         _AssistantFooterAction(
           id: 'tts',
@@ -2750,6 +2787,16 @@ class _AssistantMessageWidgetState extends ConsumerState<AssistantMessageWidget>
           onTap: _responseCompleted ? () => unawaited(_shareResponse()) : null,
           sfSymbol: 'square.and.arrow.up',
         ),
+      if (!widget.readOnly &&
+          _responseCompleted &&
+          ref.watch(zainoGatewayAccountProvider).value != null)
+        _AssistantFooterAction(
+          id: 'report',
+          icon: Platform.isIOS ? CupertinoIcons.flag : Icons.flag_outlined,
+          label: l10n.messageReport,
+          onTap: () => unawaited(_reportResponse()),
+          sfSymbol: 'flag',
+        ),
       if (!widget.readOnly)
         _AssistantFooterAction(
           id: 'delete',
@@ -2767,6 +2814,34 @@ class _AssistantMessageWidgetState extends ConsumerState<AssistantMessageWidget>
   // stopped mid-thought holds nothing but its reasoning block. The clipboard
   // rules are several full-content passes and the footer rebuilds far more
   // often than the content changes, so memoize by content.
+  String? _feedbackOverride;
+  bool _feedbackOverrideSet = false;
+
+  String? get _currentFeedback {
+    if (_feedbackOverrideSet) return _feedbackOverride;
+    final dynamic metadata = widget.message.metadata;
+    final value = metadata is Map ? metadata['feedback'] : null;
+    return value is String ? value : null;
+  }
+
+  Future<void> _setFeedback(String rating) async {
+    final next = _currentFeedback == rating ? null : rating;
+    setState(() {
+      _feedbackOverride = next;
+      _feedbackOverrideSet = true;
+    });
+    final conversationId = ref.read(activeConversationProvider)?.id;
+    final messageId = _messageId;
+    if (conversationId == null || messageId.isEmpty) return;
+    await ref
+        .read(zainoGatewayChatSyncProvider)
+        .setMessageFeedback(
+          conversationId: conversationId,
+          localMessageId: messageId,
+          rating: next,
+        );
+  }
+
   String? _shareTextSource;
   String _shareTextResult = '';
 
@@ -2802,6 +2877,24 @@ class _AssistantMessageWidgetState extends ConsumerState<AssistantMessageWidget>
         type: AdaptiveSnackBarType.error,
       );
     }
+  }
+
+  Future<void> _reportResponse() async {
+    final conversationId = ref.read(activeConversationProvider)?.id;
+    final messageId = _messageId;
+    if (conversationId == null || messageId.isEmpty) return;
+    final ok = await ref
+        .read(zainoGatewayChatSyncProvider)
+        .reportMessage(
+          conversationId: conversationId,
+          localMessageId: messageId,
+        );
+    if (!mounted || !ok) return;
+    AdaptiveSnackBar.show(
+      context,
+      message: AppLocalizations.of(context)!.messageReported,
+      type: AdaptiveSnackBarType.success,
+    );
   }
 
   Future<void> _shareResponse() async {

@@ -47,6 +47,7 @@ import 'platform/geolocator_location_port.dart';
 import 'platform/go_router_navigator.dart';
 import 'platform/wakelock_plus_port.dart';
 
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
 import 'package:zaino_core/providers/app_providers.dart';
 
 import 'package:zaino_core/providers/host_ports.dart';
@@ -93,6 +94,7 @@ import 'core/utils/native_sheet_utils.dart'
         nativeVoiceProviderFieldIds,
         nativeAccountServerActionId,
         nativeAccountSignOutActionId,
+        nativeGatewaySignOutActionId,
         nativeAccountSwitchActionId,
         nativeDirectEditActionId,
         nativeHermesUseActionId,
@@ -164,11 +166,15 @@ import 'package:zaino_core/features/hermes/providers/hermes_providers.dart';
 
 import 'features/hermes/services/hermes_dashboard_rest_bridge.dart';
 import 'features/hermes/widgets/hermes_connection_switcher.dart';
+
 import 'package:zaino_core/features/chat/providers/chat_handoff_providers.dart';
+
 import 'features/chat/services/chat_handoff_host.dart';
+
 import 'package:zaino_core/providers/openwebui_accounts_controller.dart';
 import 'package:zaino_core/providers/openwebui_route_resolver.dart'
     show openWebUiRouteResolverProvider;
+
 import 'core/services/background_streaming_handler.dart';
 import 'features/profile/widgets/account_actions.dart';
 import 'features/profile/widgets/account_sheet.dart'
@@ -629,7 +635,10 @@ class _ZainoAppState extends ConsumerState<ZainoApp> {
 
   /// The native Settings rows for accounts and connections. Returns whether
   /// [actionId] was one of them.
-  Future<bool> _handleNativeAccountAction(String actionId, Object? value) async {
+  Future<bool> _handleNativeAccountAction(
+    String actionId,
+    Object? value,
+  ) async {
     final context = NavigationService.context;
     switch (actionId) {
       case nativeAccountSwitchActionId:
@@ -662,6 +671,12 @@ class _ZainoAppState extends ConsumerState<ZainoApp> {
       case nativeDirectEditActionId:
         if (context == null || value is! String) return true;
         await showAccountSheet(context, EditDirectConnectionRequest(value));
+        return true;
+      case nativeGatewaySignOutActionId:
+        if (context == null) return true;
+        await ref.read(zainoGatewayAccountProvider.notifier).signOut();
+        if (!context.mounted) return true;
+        NavigationService.router.go(Routes.zainoSignIn);
         return true;
       case nativeAccountSignOutActionId:
         if (context == null) return true;
@@ -964,6 +979,12 @@ class _ZainoAppState extends ConsumerState<ZainoApp> {
             NavigationService.router.pushNamed<void>(
               RouteNames.hermesSettings,
               extra: const NativeSheetNavigationOrigin(),
+            ),
+          );
+        case NativeSheetRoutes.zainoScheduled:
+          unawaited(
+            NavigationService.router.pushNamed<void>(
+              RouteNames.zainoScheduledTasks,
             ),
           );
         case NativeSheetRoutes.workspace:

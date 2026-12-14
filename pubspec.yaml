@@ -1,6 +1,6 @@
 name: zaino
 description: Native mobile client for the Zaino Gateway — the LLM gateway at api.zaino-ai.com
-version: 4.2.2+153
+version: 1.0.0+1
 publish_to: 'none'
 
 environment:

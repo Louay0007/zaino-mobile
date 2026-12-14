@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
 import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
 import 'package:zaino_core/navigation/routes.dart';
+
+import '../../../shared/utils/external_link_launcher.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/theme/theme_extensions.dart';
@@ -32,12 +35,36 @@ class ZainoGatewayAccountSection extends ConsumerWidget {
       error: (_, _) => const SizedBox.shrink(),
       data: (value) {
         if (value == null) return const SizedBox.shrink();
-        return InsetGroupedList(
-          title: l10n.zainoGatewaySectionTitle,
+        final history = ref.watch(zainoUsageHistoryProvider).value;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _AccountRow(account: value),
-            ..._quotaRows(context, ref, l10n, usage.value),
-            _SignOutRow(onTap: () => _confirmSignOut(context, ref)),
+            InsetGroupedList(
+              title: l10n.zainoGatewaySectionTitle,
+              children: [
+                _AccountRow(account: value),
+                ..._quotaRows(context, ref, l10n, usage.value),
+                _InfoRow(
+                  label: l10n.scheduledTasksTitle,
+                  value: '',
+                  onTap: () =>
+                      context.pushNamed(RouteNames.zainoScheduledTasks),
+                ),
+                _InfoRow(
+                  label: l10n.zainoApiKeys,
+                  value: '',
+                  onTap: () => _openPortalPage(context, ref, '/dashboard/keys'),
+                ),
+                _SignOutRow(onTap: () => _confirmSignOut(context, ref)),
+                _DeleteAccountRow(
+                  onTap: () => _confirmDeleteAccount(context, ref),
+                ),
+              ],
+            ),
+            if (history != null && history.any((d) => d.total > 0)) ...[
+              const SizedBox(height: Spacing.lg),
+              _UsageHistoryList(days: history),
+            ],
           ],
         );
       },
@@ -72,6 +99,15 @@ class ZainoGatewayAccountSection extends ConsumerWidget {
     ];
   }
 
+  Future<void> _openPortalPage(
+    BuildContext context,
+    WidgetRef ref,
+    String path,
+  ) async {
+    final base = ref.read(zainoGatewayEndpointProvider).portalBaseUrl;
+    await launchExternalLink('$base$path', scope: 'gateway-account');
+  }
+
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context)!;
     final theme = context.zainoTheme;
@@ -83,7 +119,9 @@ class ZainoGatewayAccountSection extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -99,6 +137,113 @@ class ZainoGatewayAccountSection extends ConsumerWidget {
     await ref.read(zainoGatewayAccountProvider.notifier).signOut();
     if (context.mounted) context.go(Routes.zainoSignIn);
   }
+
+  /// Two-step, irreversible, and honest about what it destroys.
+  ///
+  /// WHY A SECOND DIALOG AND NOT JUST A RED BUTTON: this is the only action in
+  /// the app that cannot be undone and that also ends billing-adjacent state.
+  /// The first dialog explains the consequences and offers the web fallback;
+  /// the second is the actual commit, so a mis-tap on a settings row cannot
+  /// delete an account. Store reviewers look for exactly this: a discoverable
+  /// path, a clear warning, and a confirmation.
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = context.zainoTheme;
+
+    final acknowledged = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.zainoDeleteAccountConfirmTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.zainoDeleteAccountConfirmBody),
+            const SizedBox(height: Spacing.md),
+            Text(
+              l10n.zainoDeleteAccountSubscriptionWarning,
+              style: AppTypography.bodySmallStyle.copyWith(
+                color: theme.textSecondary,
+              ),
+            ),
+            const SizedBox(height: Spacing.md),
+            // The web path is required by Google Play and is also the honest
+            // answer for someone who cannot finish here (offline, revoked key).
+            Text(
+              l10n.zainoDeleteAccountWebHint(kZainoAccountDeletionUrl),
+              style: AppTypography.captionStyle.copyWith(
+                color: theme.textTertiary,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              l10n.zainoDeleteAccountConfirmAction,
+              style: TextStyle(color: theme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (acknowledged != true || !context.mounted) return;
+
+    // The commit step. Kept as a second dialog so the destructive button is
+    // never the one under the finger that opened the row.
+    final committed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.zainoDeleteAccountConfirmTitle),
+        content: Text(l10n.zainoDeleteAccountConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              l10n.zainoDeleteAccountConfirmAction,
+              style: TextStyle(color: theme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (committed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = context;
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.zainoDeleteAccountInProgress)),
+    );
+    try {
+      await ref.read(zainoGatewayAccountProvider.notifier).deleteAccount();
+      messenger.hideCurrentSnackBar();
+      if (navigator.mounted) navigator.go(Routes.zainoSignIn);
+    } catch (_) {
+      // The session is intentionally left intact on failure so the person can
+      // retry; the message points at the web fallback for the case where the
+      // key itself is the problem.
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.zainoDeleteAccountFailed)),
+      );
+    }
+  }
 }
 
 class _AccountRow extends StatelessWidget {
@@ -110,13 +255,19 @@ class _AccountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = context.zainoTheme;
-    final identity = account.email ?? account.organizationName ?? account.maskedKey;
+    final identity =
+        account.name ??
+        account.email ??
+        account.organizationName ??
+        account.maskedKey;
     final plan = account.planCode;
     return _InfoRow(
       label: l10n.zainoSignedInAs(identity),
       // The masked key is the only part of a credential that may be shown: it
       // confirms WHICH key this device holds without being usable.
-      value: plan == null ? account.maskedKey : '${plan.toUpperCase()} · ${account.maskedKey}',
+      value: plan == null
+          ? account.maskedKey
+          : '${plan.toUpperCase()} · ${account.maskedKey}',
       valueColor: theme.textSecondary,
     );
   }
@@ -196,6 +347,8 @@ class _QuotaRow extends StatelessWidget {
     );
   }
 
+  static String compact(int value) => _compact(value);
+
   /// 100,000,000 is the daily budget, so a raw number is unreadable at a
   /// glance and a percentage hides how close "99%" is to the wall.
   static String _compact(int value) {
@@ -208,6 +361,71 @@ class _QuotaRow extends StatelessWidget {
       return '${thousands.toStringAsFixed(thousands >= 100 ? 0 : 1)}k';
     }
     return '$value';
+  }
+}
+
+/// Last-14-days token usage, newest first — the chart the web dashboard
+/// shows, as plain rows at phone size.
+class _UsageHistoryList extends StatelessWidget {
+  const _UsageHistoryList({required this.days});
+
+  final List<ZainoUsageDay> days;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.zainoTheme;
+    final recent = <ZainoUsageDay>[
+      for (final day in days.reversed)
+        if (day.total > 0) day,
+    ].take(7).toList(growable: false);
+    if (recent.isEmpty) return const SizedBox.shrink();
+    final maxTotal = recent.map((d) => d.total).reduce((a, b) => a > b ? a : b);
+    final format = DateFormat.MMMd();
+    return InsetGroupedList(
+      title: AppLocalizations.of(context)!.zainoUsageHistoryTitle,
+      children: [
+        for (final day in recent)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Spacing.md,
+              vertical: Spacing.sm,
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 72,
+                  child: Text(
+                    format.format(DateTime.parse(day.day)),
+                    style: AppTypography.captionStyle.copyWith(
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppBorderRadius.sm),
+                    child: LinearProgressIndicator(
+                      value: maxTotal <= 0 ? 0 : day.total / maxTotal,
+                      minHeight: 6,
+                      backgroundColor: theme.surfaceContainerHighest,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        theme.buttonPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Spacing.sm),
+                Text(
+                  _QuotaRow.compact(day.total),
+                  style: AppTypography.captionStyle.copyWith(
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -275,6 +493,39 @@ class _SignOutRow extends StatelessWidget {
         ),
         child: Text(
           l10n.zainoSignOut,
+          style: AppTypography.bodyMediumStyle.copyWith(color: theme.error),
+        ),
+      ),
+    );
+  }
+}
+
+/// The account-deletion row.
+///
+/// Deliberately a separate row from sign-out rather than a menu item behind
+/// it: App Store Guideline 5.1.1(v) and Google Play's User Data policy both
+/// require deletion to be *discoverable*, and a reviewer who cannot find it
+/// in one pass rejects the build. It sits last, in the same destructive
+/// colour as sign-out, so it reads as the heavier of the two.
+class _DeleteAccountRow extends StatelessWidget {
+  const _DeleteAccountRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = context.zainoTheme;
+    return InkWell(
+      key: const Key('zaino-delete-account-row'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.md,
+          vertical: Spacing.md,
+        ),
+        child: Text(
+          l10n.zainoDeleteAccount,
           style: AppTypography.bodyMediumStyle.copyWith(color: theme.error),
         ),
       ),

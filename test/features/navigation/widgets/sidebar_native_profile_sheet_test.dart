@@ -22,6 +22,13 @@ import 'package:zaino_core/features/chat/providers/chat_providers.dart'
     show chatDataControlsEntryVisibleProvider;
 import 'package:zaino_core/features/hermes/models/hermes_connection_profile.dart';
 import 'package:zaino_core/features/hermes/providers/hermes_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
+import 'package:zaino/shared/widgets/user_avatar.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_store.dart';
+import 'package:zaino_core/ports/secure_key_value_store.dart';
+import 'package:zaino_core/providers/storage_providers.dart';
+import 'package:zaino_core/services/secure_credential_storage.dart';
 import 'package:zaino_core/features/integrations/providers/personal_connections_providers.dart';
 import 'package:zaino_core/features/workspace/models/workspace_capabilities.dart';
 import 'package:zaino_core/features/workspace/providers/workspace_capabilities_provider.dart';
@@ -98,6 +105,8 @@ final class _DirectPrimary extends PreferredBackendController {
   PreferredBackend build() => PreferredBackend.direct;
 }
 
+const _gatewayAvatar = 'data:image/png;base64,Zm9v';
+
 class _SignedInUser extends Notifier<User?> {
   @override
   User? build() => _ada;
@@ -105,9 +114,7 @@ class _SignedInUser extends Notifier<User?> {
   void signIn(User? user) => state = user;
 }
 
-final _signedInUser = NotifierProvider<_SignedInUser, User?>(
-  _SignedInUser.new,
-);
+final _signedInUser = NotifierProvider<_SignedInUser, User?>(_SignedInUser.new);
 
 final _applyDetailPatchChannel = BasicMessageChannel<Object?>(
   'dev.flutter.pigeon.zaino.NativeSheetHostApi.applyDetailPatch',
@@ -272,9 +279,8 @@ void main() {
     final profilePage = harness.patches.lastWhere(
       (patch) => patch.detailId == NativeSheetRoutes.profile,
     );
-    final about = [
-      for (final section in profilePage.sections) ...section.items,
-    ].singleWhere((item) => item.id == 'profile-about');
+    final about = [for (final section in profilePage.sections) ...section.items]
+        .singleWhere((item) => item.id == 'profile-about');
     check(about.subtitle).equals('New');
   });
 
@@ -318,9 +324,8 @@ void main() {
     ]) {
       check(ids).not((it) => it.contains(editor));
     }
-    check(
-      harness.patches.where((p) => p.detailId == NativeSheetRoutes.profile),
-    ).isEmpty();
+    check(harness.patches.where((p) => p.detailId == NativeSheetRoutes.profile))
+        .isEmpty();
 
     harness.profiles.pending!.complete(_profile(bio: 'New'));
     await tester.pump();
@@ -345,9 +350,8 @@ void main() {
     final profilePage = harness.patches.singleWhere(
       (patch) => patch.detailId == NativeSheetRoutes.profile,
     );
-    final about = [
-      for (final section in profilePage.sections) ...section.items,
-    ].singleWhere((item) => item.id == 'profile-about');
+    final about = [for (final section in profilePage.sections) ...section.items]
+        .singleWhere((item) => item.id == 'profile-about');
     check(about.subtitle).equals('Old');
   });
 
@@ -365,9 +369,8 @@ void main() {
     final profilePage = harness.patches.singleWhere(
       (patch) => patch.detailId == NativeSheetRoutes.profile,
     );
-    final about = [
-      for (final section in profilePage.sections) ...section.items,
-    ].singleWhere((item) => item.id == 'profile-about');
+    final about = [for (final section in profilePage.sections) ...section.items]
+        .singleWhere((item) => item.id == 'profile-about');
     check(about.subtitle).equals('Old');
   });
 
@@ -379,16 +382,13 @@ void main() {
     harness.container
         .read(_signedInUser.notifier)
         .signIn(_ada.copyWith(id: 'user-2', email: 'grace@example.com'));
-    harness.profiles.pending!.complete(
-      _profile(id: 'user-2', bio: 'Grace'),
-    );
+    harness.profiles.pending!.complete(_profile(id: 'user-2', bio: 'Grace'));
     await tester.pump();
     await tester.pump();
 
     check(harness.profileUpdates).isEmpty();
-    check(
-      harness.patches.where((p) => p.detailId == NativeSheetRoutes.profile),
-    ).isEmpty();
+    check(harness.patches.where((p) => p.detailId == NativeSheetRoutes.profile))
+        .isEmpty();
   });
 
   testWidgets('with no cached profile the sheet waits for the profile to '
@@ -431,7 +431,8 @@ void main() {
     check(harness.presented).length.equals(1);
     final config = harness.presented.single;
     check(_rootItemIds(config)).contains(nativeAccountsDetailId);
-    // On the Accounts page the card leads to, the active one with the rest.
+    // The Accounts page is the one Zaino connection now; saved Open
+    // WebUI accounts no longer list there.
     final accountsPage = config.detailSheets.singleWhere(
       (detail) => detail.id == nativeAccountsDetailId,
     );
@@ -439,12 +440,45 @@ void main() {
       for (final section in accountsPage.sections)
         ...section.items.map((item) => item.id),
     ];
-    check(ids).contains('$nativeAccountSwitchActionId:work');
-    check(ids).contains('$nativeAccountSwitchActionId:ada');
+    check(ids).deepEquals(<String>['accounts-zaino']);
 
     // Settle the profile refresh the sheet started behind itself.
     harness.profiles.pending!.complete(_profile());
     await tester.pump();
+  });
+
+  // A gateway account's portal picture replaces the placeholder avatar;
+  // with none set, the placeholder renders exactly as before.
+  testWidgets('gateway account picture replaces the placeholder avatar', (
+    tester,
+  ) async {
+    final store = InMemorySecureKeyValueStore();
+    await ZainoGatewayStore(storage: SecureCredentialStorage(instance: store))
+        .saveAccount(
+          const ZainoGatewayAccount(
+            apiKey: 'zn-abcdefghijkl',
+            avatarImage: _gatewayAvatar,
+          ),
+        );
+    final harness = await _pump(
+      tester,
+      cached: null,
+      overrides: [
+        preferredBackendProvider.overrideWith(_DirectPrimary.new),
+        secureStorageProvider.overrideWithValue(store),
+      ],
+    );
+    harness.container.read(_signedInUser.notifier).signIn(null);
+    await tester.pump();
+    await tester.pump();
+
+    final avatar = tester.widget<UserAvatar>(
+      find.descendant(
+        of: find.byKey(const ValueKey('sidebar-profile-button')),
+        matching: find.byType(UserAvatar),
+      ),
+    );
+    check(avatar.imageUrl).equals(_gatewayAvatar);
   });
 
   // With Direct primary, no Open WebUI user and Hermes in use, the card
@@ -500,9 +534,8 @@ void main() {
 
     check(harness.presented).length.equals(1);
     check(
-      _rootItemIds(
-        harness.presented.single,
-      ).where((id) => id.startsWith(nativeAccountSwitchActionId)),
+      _rootItemIds(harness.presented.single)
+          .where((id) => id.startsWith(nativeAccountSwitchActionId)),
     ).isEmpty();
 
     harness.profiles.pending!.complete(_profile());

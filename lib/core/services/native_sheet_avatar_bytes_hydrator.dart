@@ -115,6 +115,8 @@ class NativeSheetAvatarBytesHydrator {
           sfSymbol: option.sfSymbol,
           avatarBytes: option.avatarBytes,
           tags: option.tags,
+          poweredBy: option.poweredBy,
+          poweredByAvatarBytes: option.poweredByAvatarBytes,
         );
       }),
     );
@@ -205,6 +207,8 @@ class NativeSheetAvatarBytesHydrator {
       avatarBytes: bytes,
       avatarHeaders: option.avatarHeaders,
       tags: option.tags,
+      poweredBy: option.poweredBy,
+      poweredByAvatarBytes: option.poweredByAvatarBytes,
     );
   }
 

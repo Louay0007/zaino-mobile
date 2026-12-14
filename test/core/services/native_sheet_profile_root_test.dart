@@ -107,7 +107,7 @@ void main() {
       final sections = _root(visibility: _everything);
 
       expect(_ids(sections), [
-        [nativeAccountsDetailId, nativeAccountAddActionId],
+        [nativeAccountsDetailId],
         [
           NativeSheetRoutes.profile,
           NativeSheetRoutes.notificationSettings,
@@ -136,22 +136,42 @@ void main() {
       expect(sections.last.title, _l10n.supportZaino);
     });
 
-    test('the account card leads to Accounts, with Add account under it', () {
-      final sections = _root();
+    test(
+      'the account card leads to Accounts, with no Add account under it',
+      () {
+        final sections = _root();
 
-      final card = _item(sections, nativeAccountsDetailId);
-      expect(card.title, 'Ada');
-      expect(card.subtitle, 'Home Lab +1');
-      expect(card.usesProfileAvatar, isTrue);
-      // Pushed inside the sheet, not a page behind it.
-      expect(card.dismissOnSelect, isFalse);
-      final add = _item(sections, nativeAccountAddActionId);
-      expect(add.title, _l10n.accountsAddAccount);
-      expect(add.accent, isTrue);
-      expect(add.dismissOnSelect, isTrue);
-      // An action, not a page: no chevron.
-      expect(add.showsDisclosure, isFalse);
-      expect(add.actionId, nativeAccountAddActionId);
+        final card = _item(sections, nativeAccountsDetailId);
+        expect(card.title, 'Ada');
+        expect(card.subtitle, 'Home Lab +1');
+        expect(card.usesProfileAvatar, isTrue);
+        // Pushed inside the sheet, not a page behind it.
+        expect(card.dismissOnSelect, isFalse);
+        // This build signs in to the Zaino Gateway only: no second backend
+        // is offered anywhere on the root.
+        final allIds = _ids(sections).expand((ids) => ids).toList();
+        expect(allIds, isNot(contains(nativeAccountAddActionId)));
+      },
+    );
+
+    test('the accounts page is the one Zaino connection when signed in', () {
+      final detail = buildNativeAccountsDetail(
+        _l10n,
+        gatewayEmail: 'max@zaino-ai.com',
+        gatewayModelLabels: const ['Fast', 'Smart', 'Frontier', 'Fable'],
+      );
+
+      expect(detail.trailingActionId, isNull);
+      expect(detail.sections, hasLength(1));
+      final item = detail.sections.single.items.single;
+      expect(item.title, 'Zaino AI');
+      expect(item.subtitle, contains('max@zaino-ai.com'));
+      expect(item.subtitle, contains('Fable'));
+      expect(item.checked, isTrue);
+      // No iconAsset fallback: the sheet template-renders asset icons,
+      // which turns the full-color app icon into a solid square. The
+      // rasterized Zaino mark (avatarBytes) is the only picture.
+      expect(item.iconAsset, isNull);
     });
 
     test('Advanced rows use their own symbols and close the sheet', () {
@@ -240,228 +260,71 @@ void main() {
       ]) {
         expect(ids, isNot(contains(id)), reason: id);
       }
-      expect(_ids(sections).first, [
-        nativeAccountsDetailId,
-        nativeAccountAddActionId,
-      ]);
+      expect(_ids(sections).first, [nativeAccountsDetailId]);
     });
   });
 
   group('native Accounts page', () {
     NativeSheetDetailConfig accountsPage({
-      List<OpenWebUiAccountEntry>? accounts = const [],
-      List<HermesConnectionProfile> hermes = const [],
-      String? hermesInUseId,
-      List<DirectConnectionProfile>? direct = const [],
+      String? email = 'max@zaino-ai.com',
+      List<String> models = const ['Fast', 'Smart', 'Frontier', 'Fable'],
     }) => buildNativeAccountsDetail(
       _l10n,
-      accounts: accounts,
-      hermesConnections: hermes,
-      hermesInUseId: hermesInUseId,
-      directProfiles: direct,
+      gatewayEmail: email,
+      gatewayModelLabels: models,
     );
 
-    test('a card for each server, its accounts under it, the active one '
-        'checked', () {
-      final page = accountsPage(
-        accounts: [
-          _entry('alex-home', _home, name: 'Alex', isActive: true),
-          _entry('sam-home', _home, name: 'Sam', hasSession: false),
-          _entry('alex-work', _work, name: 'Alex L.'),
-        ],
-      );
+    test('is the one Zaino connection, checked, with nothing to add', () {
+      final page = accountsPage();
 
       expect(page.id, nativeAccountsDetailId);
       expect(page.title, _l10n.accountsTitle);
-      expect(page.trailingActionId, nativeAccountAddActionId);
-      expect(page.trailingActionSfSymbol, 'plus');
-      expect(_ids(page.sections).take(2), [
-        [
-          '$nativeAccountServerActionId:home',
-          '$nativeAccountSwitchActionId:alex-home',
-          '$nativeAccountSwitchActionId:sam-home',
-        ],
-        [
-          '$nativeAccountServerActionId:work',
-          '$nativeAccountSwitchActionId:alex-work',
-        ],
-      ]);
-      final server = _item(page.sections, '$nativeAccountServerActionId:home');
-      expect(server.title, 'Home Lab');
-      expect(server.avatarName, 'Home Lab');
-      expect(server.actionId, nativeAccountServerActionId);
-      expect(server.actionValue, 'home');
-
-      // The one in use stays put.
-      final active = _item(
-        page.sections,
-        '$nativeAccountSwitchActionId:alex-home',
+      expect(page.trailingActionId, isNull);
+      expect(page.sections, hasLength(1));
+      final item = page.sections.single.items.single;
+      expect(item.id, 'accounts-zaino');
+      expect(item.title, 'Zaino AI');
+      expect(
+        item.subtitle,
+        'max@zaino-ai.com · Fast · Smart · Frontier · Fable',
       );
-      expect(active.checked, isTrue);
-      expect(active.kind, NativeSheetItemKind.info);
-      expect(active.actionId, isNull);
-      final other = _item(
-        page.sections,
-        '$nativeAccountSwitchActionId:sam-home',
-      );
-      expect(other.checked, isFalse);
-      expect(other.subtitle, _l10n.accountsSignedOut);
-      expect(other.avatarName, 'Sam');
-      expect(other.dismissOnSelect, isTrue);
-      expect(other.actionId, nativeAccountSwitchActionId);
-      expect(other.actionValue, 'sam-home');
+      expect(item.checked, isTrue);
+      expect(item.kind, NativeSheetItemKind.info);
+      expect(item.iconAsset, isNull);
     });
 
-    // A switch left the active account signed out: it is switched to again,
-    // which opens its sign-in.
-    test('the active account, signed out, is switched to', () {
-      final page = accountsPage(
-        accounts: [
-          _entry(
-            'alex-home',
-            _home,
-            name: 'Alex',
-            isActive: true,
-            hasSession: false,
-          ),
-        ],
-      );
-
-      final active = _item(
-        page.sections,
-        '$nativeAccountSwitchActionId:alex-home',
-      );
-      expect(active.checked, isTrue);
-      expect(active.actionId, nativeAccountSwitchActionId);
-    });
-
-    test('an uploaded picture travels with its account', () {
-      final page = accountsPage(
-        accounts: [
-          _entry(
-            'alex-home',
-            _home,
-            name: 'Alex',
-            profileImage: 'data:image/png;base64,AQID',
-          ),
-        ],
-      );
+    test('without an email the subtitle is just the models', () {
+      final page = accountsPage(email: null);
 
       expect(
-        _item(
-          page.sections,
-          '$nativeAccountSwitchActionId:alex-home',
-        ).avatarBytes,
-        [1, 2, 3],
-      );
-    });
-
-    test('Hermes connections, the one in use checked, switch on a tap', () {
-      final page = accountsPage(
-        hermes: const [_homeAgent, _laptop],
-        hermesInUseId: _homeAgent.id,
-      );
-
-      final home = _item(page.sections, '$nativeHermesUseActionId:hermes-home');
-      expect(home.checked, isTrue);
-      expect(home.actionId, isNull);
-      final laptop = _item(
-        page.sections,
-        '$nativeHermesUseActionId:hermes-laptop',
-      );
-      expect(laptop.checked, isFalse);
-      expect(laptop.subtitle, 'Desktop Gateway · 10.0.0.6');
-      expect(laptop.sfSymbol, 'desktopcomputer');
-      expect(laptop.actionId, nativeHermesUseActionId);
-      expect(laptop.actionValue, 'hermes-laptop');
-      // Its own row opens the Hermes page.
-      expect(
-        _item(page.sections, 'accounts-hermes').actionId,
-        NativeSheetRoutes.hermes,
-      );
-    });
-
-    test('Direct providers, none checked, each open their editor', () {
-      final page = accountsPage(
-        direct: [
-          DirectConnectionProfile(
-            id: 'desk',
-            name: 'Desk',
-            adapterKey: kOllamaAdapterKey,
-            baseUrl: 'http://10.0.0.7:11434',
-            enabled: false,
-          ),
-        ],
-      );
-
-      final desk = _item(page.sections, '$nativeDirectEditActionId:desk');
-      expect(desk.subtitle, 'Ollama · Disabled');
-      expect(desk.checked, isFalse);
-      expect(desk.actionId, nativeDirectEditActionId);
-      expect(desk.actionValue, 'desk');
-      expect(
-        _ids(page.sections).expand((ids) => ids),
-        isNot(contains('accounts-direct-add')),
-      );
-    });
-
-    test('an empty card offers to add its first, on its own tab', () {
-      final page = accountsPage();
-
-      for (final (id, kind) in [
-        ('accounts-openwebui-add', 'openWebUi'),
-        ('accounts-hermes-add', 'hermes'),
-        ('accounts-direct-add', 'direct'),
-      ]) {
-        final add = _item(page.sections, id);
-        expect(add.accent, isTrue, reason: id);
-        expect(add.actionId, nativeAccountAddActionId, reason: id);
-        expect(add.actionValue, kind, reason: id);
-      }
-    });
-
-    test('unread accounts say so, and unread providers offer no add', () {
-      final page = accountsPage(accounts: null, direct: null);
-
-      final ids = _ids(page.sections).expand((ids) => ids).toList();
-      expect(ids, contains('accounts-unreadable'));
-      expect(ids, isNot(contains('accounts-direct-add')));
-    });
-
-    test('signing out of every account is offered with several', () {
-      expect(
-        _ids(
-          accountsPage(accounts: [_entry('alex-home', _home, name: 'Alex')])
-              .sections,
-        ).expand((ids) => ids),
-        isNot(contains(nativeSignOutActionId)),
-      );
-
-      final page = accountsPage(
-        accounts: [
-          _entry('alex-home', _home, name: 'Alex', isActive: true),
-          _entry('sam-home', _home, name: 'Sam'),
-        ],
-      );
-      expect(_ids(page.sections).last, [nativeSignOutActionId]);
-      expect(
-        _item(page.sections, nativeSignOutActionId).title,
-        _l10n.accountsSignOutAll,
+        page.sections.single.items.single.subtitle,
+        'Fast · Smart · Frontier · Fable',
       );
     });
   });
 
-  test('About rows that open Flutter pages close the sheet with a chevron', () {
-    final items = buildNativeAboutItems(_l10n, appVersion: '1.0');
+  test('About has version, company, licenses, support rows', () {
+    final items = buildNativeAboutItems(_l10n);
 
-    for (final id in [
-      NativeSheetRoutes.releaseNotesManual,
+    expect(items.map((item) => item.id), [
+      'app-version',
+      'company-name',
       NativeSheetRoutes.openSourceLicenses,
-    ]) {
-      final item = items.singleWhere((item) => item.id == id);
-      expect(item.dismissOnSelect, isTrue, reason: id);
-      expect(item.showsDisclosure, isTrue, reason: id);
-    }
+      'support-email',
+    ]);
+    final version = items.first;
+    expect(version.subtitle, '1.0.0 (beta)');
+    expect(version.dismissOnSelect, isFalse);
+    final company = items[1];
+    expect(company.title, 'Company name');
+    expect(company.subtitle, 'Zaino AI Company');
+    expect(company.dismissOnSelect, isFalse);
+    final licenses = items[2];
+    expect(licenses.dismissOnSelect, isTrue);
+    expect(licenses.showsDisclosure, isTrue);
+    final support = items.last;
+    expect(support.subtitle, 'support@zaino-ai.com');
+    expect(support.url, 'mailto:support@zaino-ai.com');
   });
 
   group('Webhook destinations row', () {
@@ -543,7 +406,10 @@ void main() {
     );
 
     expect(nativeProfileSheetFieldsDiffer(shown, copy()), isFalse);
-    expect(nativeProfileSheetFieldsDiffer(shown, copy(timezone: 'CET')), isFalse);
+    expect(
+      nativeProfileSheetFieldsDiffer(shown, copy(timezone: 'CET')),
+      isFalse,
+    );
     expect(nativeProfileSheetFieldsDiffer(shown, copy(bio: 'New')), isTrue);
     expect(nativeProfileSheetFieldsDiffer(shown, copy(gender: null)), isTrue);
     expect(

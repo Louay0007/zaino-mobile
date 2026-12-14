@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:vad/vad.dart';
+import 'package:zaino/features/chat/services/vad_engine_stub.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -279,26 +279,28 @@ void main() {
     await nativeStt.dispose();
   });
 
-  test('server-only speech uses the device in a chat that cannot transcribe',
-      () async {
-    final nativeStt = _FakeNativeSttService();
-    final service = _SupportedVoiceInputService(
-      nativeStt: nativeStt,
-      serverSpeech: () => null,
-      supportsNativeResponseWaitCapture: true,
-    );
-    service.updatePreference(SttPreference.serverOnly);
-    check(service.prefersServerOnly).isFalse();
-    check(service.prefersDeviceOnly).isTrue();
+  test(
+    'server-only speech uses the device in a chat that cannot transcribe',
+    () async {
+      final nativeStt = _FakeNativeSttService();
+      final service = _SupportedVoiceInputService(
+        nativeStt: nativeStt,
+        serverSpeech: () => null,
+        supportsNativeResponseWaitCapture: true,
+      );
+      service.updatePreference(SttPreference.serverOnly);
+      check(service.prefersServerOnly).isFalse();
+      check(service.prefersDeviceOnly).isTrue();
 
-    await service.initialize();
-    await service.startListening();
-    check(service.isUsingNativeLocalStt).isTrue();
+      await service.initialize();
+      await service.startListening();
+      check(service.isUsingNativeLocalStt).isTrue();
 
-    await service.stopListening();
-    await service.dispose();
-    await nativeStt.dispose();
-  });
+      await service.stopListening();
+      await service.dispose();
+      await nativeStt.dispose();
+    },
+  );
 
   group('VoiceInputService server STT consumers', () {
     test('cancels a queued server recorder start after stop', () async {
@@ -414,27 +416,30 @@ void main() {
       check(done).isTrue();
     });
 
-    test('keeps the transcript when stop lands as the recorder stops', () async {
-      final texts = <String>[];
-      (await service.startListening()).listen(texts.add);
-      await pumpEventQueue();
+    test(
+      'keeps the transcript when stop lands as the recorder stops',
+      () async {
+        final texts = <String>[];
+        (await service.startListening()).listen(texts.add);
+        await pumpEventQueue();
 
-      // The pause's own stop is still shutting the microphone down.
-      final recorderStop = Completer<void>();
-      recorder.stopGate = recorderStop.future;
-      vad.endSpeech(speech);
-      await pumpEventQueue();
-      check(recorder.calls).contains('stop');
+        // The pause's own stop is still shutting the microphone down.
+        final recorderStop = Completer<void>();
+        recorder.stopGate = recorderStop.future;
+        vad.endSpeech(speech);
+        await pumpEventQueue();
+        check(recorder.calls).contains('stop');
 
-      final stopped = service.stopListening();
-      await pumpEventQueue();
-      recorderStop.complete();
-      await pumpEventQueue();
-      reply.complete(const {'text': 'quick tap'});
-      await stopped;
+        final stopped = service.stopListening();
+        await pumpEventQueue();
+        recorderStop.complete();
+        await pumpEventQueue();
+        reply.complete(const {'text': 'quick tap'});
+        await stopped;
 
-      check(texts).deepEquals(['quick tap']);
-    });
+        check(texts).deepEquals(['quick tap']);
+      },
+    );
 
     test('leaves a listen started meanwhile to its own speech', () async {
       final firstTexts = <String>[];
@@ -720,9 +725,8 @@ void main() {
       await voice.stopListening();
 
       check(uploads).length.equals(1);
-      check(samplesOf(uploads.single)).deepEquals([
-        for (final sample in moreWords) pcm(sample),
-      ]);
+      check(samplesOf(uploads.single))
+          .deepEquals([for (final sample in moreWords) pcm(sample)]);
       check(texts).deepEquals(['still talking']);
       check(done).isTrue();
     });
@@ -739,9 +743,8 @@ void main() {
       await vad.heardAudio;
       await voice.stopListening();
 
-      check(samplesOf(uploads.single)).deepEquals([
-        for (final sample in words) pcm(sample / 32768),
-      ]);
+      check(samplesOf(uploads.single))
+          .deepEquals([for (final sample in words) pcm(sample / 32768)]);
     });
 
     test('sends the words after a pause along with those before', () async {
@@ -785,9 +788,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await pumpEventQueue();
 
-      check(
-        events.map((event) => (event.text, event.isFinal)),
-      ).deepEquals([('still talking', true)]);
+      check(events.map((event) => (event.text, event.isFinal)))
+          .deepEquals([('still talking', true)]);
       check(voice.isHoldingServerRecorderForResponse).isTrue();
       check(recorder.calls).not((calls) => calls.contains('stop'));
     });

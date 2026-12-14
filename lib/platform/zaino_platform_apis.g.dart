@@ -2322,6 +2322,8 @@ class PlatformNativeSheetModelOption {
     this.avatarBytes,
     required this.avatarHeaders,
     required this.tags,
+    this.poweredBy,
+    this.poweredByAvatarBytes,
   });
 
   String id;
@@ -2340,6 +2342,12 @@ class PlatformNativeSheetModelOption {
 
   List<String> tags;
 
+  /// "Powered by …" attribution line for gateway tiers, with the upstream
+  /// maker's logo rasterized into [poweredByAvatarBytes].
+  String? poweredBy;
+
+  Uint8List? poweredByAvatarBytes;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -2350,6 +2358,8 @@ class PlatformNativeSheetModelOption {
       avatarBytes,
       avatarHeaders,
       tags,
+      poweredBy,
+      poweredByAvatarBytes,
     ];
   }
 
@@ -2367,6 +2377,8 @@ class PlatformNativeSheetModelOption {
       avatarBytes: result[5] as Uint8List?,
       avatarHeaders: (result[6]! as Map<Object?, Object?>).cast<String, String>(),
       tags: (result[7]! as List<Object?>).cast<String>(),
+      poweredBy: result[8] as String?,
+      poweredByAvatarBytes: result[9] as Uint8List?,
     );
   }
 
@@ -2379,7 +2391,7 @@ class PlatformNativeSheetModelOption {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(name, other.name) && _deepEquals(subtitle, other.subtitle) && _deepEquals(sfSymbol, other.sfSymbol) && _deepEquals(avatarUrl, other.avatarUrl) && _deepEquals(avatarBytes, other.avatarBytes) && _deepEquals(avatarHeaders, other.avatarHeaders) && _deepEquals(tags, other.tags);
+    return _deepEquals(id, other.id) && _deepEquals(name, other.name) && _deepEquals(subtitle, other.subtitle) && _deepEquals(sfSymbol, other.sfSymbol) && _deepEquals(avatarUrl, other.avatarUrl) && _deepEquals(avatarBytes, other.avatarBytes) && _deepEquals(avatarHeaders, other.avatarHeaders) && _deepEquals(tags, other.tags) && _deepEquals(poweredBy, other.poweredBy) && _deepEquals(poweredByAvatarBytes, other.poweredByAvatarBytes);
   }
 
   @override
@@ -2388,7 +2400,7 @@ class PlatformNativeSheetModelOption {
 
   @override
   String toString() {
-    return 'PlatformNativeSheetModelOption(id: $id, name: $name, subtitle: $subtitle, sfSymbol: $sfSymbol, avatarUrl: $avatarUrl, avatarBytes: $avatarBytes, avatarHeaders: $avatarHeaders, tags: $tags)';
+    return 'PlatformNativeSheetModelOption(id: $id, name: $name, subtitle: $subtitle, sfSymbol: $sfSymbol, avatarUrl: $avatarUrl, avatarBytes: $avatarBytes, avatarHeaders: $avatarHeaders, tags: $tags, poweredBy: $poweredBy, poweredByAvatarBytes: $poweredByAvatarBytes)';
   }
 }
 

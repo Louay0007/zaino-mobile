@@ -18,10 +18,6 @@ import 'package:zaino_core/features/support/support_links.dart' show supportUrl;
 
 import 'package:zaino_core/services/settings_service.dart';
 
-import 'package:zaino_core/providers/app_providers.dart'
-    show OpenWebUiAccountEntry;
-
-import 'account_display.dart';
 import 'tts_voice_utils.dart';
 
 String nativeQuickActionsTitle(AppLocalizations l10n) {
@@ -67,6 +63,13 @@ List<NativeSheetItemConfig> buildNativeAboutItems(AppLocalizations l10n) => [
     sfSymbol: 'doc.text',
     showsDisclosure: true,
     dismissOnSelect: true,
+  ),
+  NativeSheetItemConfig(
+    id: 'support-email',
+    title: l10n.supportEmailLabel,
+    subtitle: 'support@zaino-ai.com',
+    sfSymbol: 'envelope',
+    url: 'mailto:support@zaino-ai.com',
   ),
 ];
 
@@ -368,71 +371,6 @@ NativeSheetDetailConfig buildNativeAccountsDetail(
   );
 }
 
-/// A saved Open WebUI account under its server: switched to on a tap, but
-/// the one in use, signed in, stays put.
-NativeSheetItemConfig _nativeAccountItem(
-  OpenWebUiAccountEntry entry,
-  AppLocalizations l10n,
-) {
-  final name = accountDisplayName(entry, l10n);
-  return _nativeSwitchItem(
-    id: '$nativeAccountSwitchActionId:${entry.id}',
-    title: name,
-    subtitle: accountSubtitle(entry, l10n),
-    avatarName: name,
-    avatarBytes: _dataUrlBytes(entry.summary.profileImage),
-    checked: entry.isActive,
-    inUse: entry.isActive && entry.hasSession,
-    actionId: nativeAccountSwitchActionId,
-    actionValue: entry.id,
-  );
-}
-
-/// A row to switch to, checked when [checked] (by default, when [inUse]);
-/// the one in use has nothing to switch to and does nothing.
-NativeSheetItemConfig _nativeSwitchItem({
-  required String id,
-  required String title,
-  required String? subtitle,
-  required bool inUse,
-  required String actionId,
-  required String actionValue,
-  bool? checked,
-  String sfSymbol = 'person.crop.circle',
-  String? avatarName,
-  Uint8List? avatarBytes,
-}) => NativeSheetItemConfig(
-  id: id,
-  title: title,
-  subtitle: subtitle,
-  sfSymbol: sfSymbol,
-  avatarName: avatarName,
-  avatarBytes: avatarBytes,
-  checked: checked ?? inUse,
-  kind: inUse ? NativeSheetItemKind.info : NativeSheetItemKind.navigation,
-  dismissOnSelect: !inUse,
-  showsDisclosure: false,
-  actionId: inUse ? null : actionId,
-  actionValue: inUse ? null : actionValue,
-);
-
-/// A row, in the accent color, that closes the sheet to add an account or
-/// connection -- on the account sheet's tab for [kind], when given.
-NativeSheetItemConfig _nativeAddItem(
-  String id, {
-  required String title,
-  required String? kind,
-}) => NativeSheetItemConfig(
-  id: id,
-  title: title,
-  sfSymbol: 'plus',
-  accent: true,
-  dismissOnSelect: true,
-  showsDisclosure: false,
-  actionId: nativeAccountAddActionId,
-  actionValue: kind ?? true,
-);
-
 NativeSheetItemConfig _nativeSignOutItem(
   AppLocalizations l10n, {
   required String title,
@@ -450,17 +388,6 @@ NativeSheetItemConfig _nativeSignOutItem(
   sfSymbol: 'rectangle.portrait.and.arrow.right',
   destructive: true,
 );
-
-/// The bytes of a picture saved as a data URL, as Open WebUI keeps uploaded
-/// ones; null for anything else.
-Uint8List? _dataUrlBytes(String? url) {
-  if (url == null || !url.startsWith('data:image')) return null;
-  try {
-    return UriData.parse(url).contentAsBytes();
-  } on FormatException {
-    return null;
-  }
-}
 
 /// Control id of the Advanced toggle in the native Chats page.
 const nativeAdvancedFeaturesId = 'advanced-features';

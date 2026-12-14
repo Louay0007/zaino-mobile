@@ -104,4 +104,43 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('gateway tiers show powered-by instead of tags', (tester) async {
+    const gatewayModel = Model(
+      id: 'direct-model',
+      name: 'Fast',
+      description: 'Quick answers, cheapest per token',
+      isMultimodal: true,
+      metadata: <String, dynamic>{
+        'backend': 'direct',
+        'profileId': 'zaino-gateway',
+        'remoteModelId': 'fast',
+        'tags': <String>['zaino', 'gateway'],
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(TweakcnThemes.zaino),
+        localizationsDelegates: zainoLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ModelListTile(
+            model: gatewayModel,
+            isSelected: true,
+            onTap: () {},
+            iconUrl: 'modellogo:zaino',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Quick answers, cheapest per token'), findsOneWidget);
+    expect(find.text('Powered by Haiku 5.5'), findsOneWidget);
+    // No source/capability chips on gateway rows.
+    expect(find.text('GATEWAY'), findsNothing);
+    expect(find.text('ZAINO'), findsNothing);
+    expect(find.text('Multimodal'), findsNothing);
+  });
 }

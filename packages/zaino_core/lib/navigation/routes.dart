@@ -38,6 +38,7 @@ class Routes {
       '/profile/personal-connections/:kind/:identity';
   static const String chatDataControls = '/profile/chat-data-controls';
   static const String scheduledTasks = '/profile/scheduled-tasks';
+  static const String zainoScheduledTasks = '/profile/zaino-scheduled';
   static const String scheduledTaskNew = '/profile/scheduled-tasks/new';
   static const String scheduledTaskDetail = '/profile/scheduled-tasks/:id';
   static const String scheduledTaskEdit = '/profile/scheduled-tasks/:id/edit';
@@ -99,6 +100,7 @@ class RouteNames {
   static const String personalConnections = 'personal-connections';
   static const String chatDataControls = 'chat-data-controls';
   static const String scheduledTasks = 'scheduled-tasks';
+  static const String zainoScheduledTasks = 'zaino-scheduled-tasks';
   static const String scheduledTaskNew = 'scheduled-task-new';
   static const String scheduledTaskDetail = 'scheduled-task-detail';
   static const String scheduledTaskEdit = 'scheduled-task-edit';

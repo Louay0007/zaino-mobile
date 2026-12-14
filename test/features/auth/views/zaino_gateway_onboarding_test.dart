@@ -13,6 +13,11 @@ import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.da
 import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_client.dart';
 import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_profiles.dart';
 import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_store.dart';
+import 'package:zaino_core/ports/secure_key_value_store.dart';
+import 'package:zaino_core/providers/backend_mode_providers.dart';
+import 'package:zaino_core/providers/storage_providers.dart';
+import 'package:zaino_core/services/secure_credential_storage.dart';
 import 'package:zaino_core/features/direct_connections/models/direct_completion.dart';
 import 'package:zaino_core/features/direct_connections/models/direct_connection_profile.dart';
 import 'package:zaino_core/navigation/routes.dart';
@@ -32,7 +37,6 @@ void main() {
   });
 
   group('route redirect', () {
-
     test('the sign-in route renders while signed out', () {
       // `resolveRouteRedirect` reads the whole provider graph, so the gateway
       // branches are asserted through the named decision point instead of a
@@ -85,6 +89,17 @@ void main() {
       check(zainoAliasMeta('frontier').label).equals('Frontier');
     });
 
+    test('each tier names the upstream powering it', () {
+      // Mirrors the alias registry in the portal's prices/models.yaml.
+      check(zainoAliasMeta('fast').poweredByModel).equals('Haiku 5.5');
+      check(zainoAliasMeta('fast').poweredByLogoId).equals('claude');
+      check(zainoAliasMeta('smart').poweredByModel).equals('Sonnet 5.5');
+      check(zainoAliasMeta('frontier').poweredByModel).equals('Opus 5.5');
+      check(zainoAliasMeta('fable').poweredByModel).equals('GPT-6 Astra');
+      check(zainoAliasMeta('fable').poweredByLogoId).equals('codex');
+      check(zainoAliasMeta('fable').label).equals('Fable');
+    });
+
     test('an unknown alias renders as itself rather than a guess', () {
       // Guessing a prettier name is how an upstream model name leaks to a
       // customer; the fallback is the alias the gateway actually served.
@@ -133,6 +148,32 @@ void main() {
       check(profile.openAiApiMode).equals(DirectOpenAiApiMode.chatCompletions);
     });
 
+    test('the profile carries no picker tags', () {
+      final profile = buildZainoGatewayProfile(
+        account: account,
+        usage: usage,
+        endpoint: const ZainoGatewayEndpoint(),
+      )!;
+      check(profile.tags).isEmpty();
+    });
+
+    test('embed aliases never become chat models', () {
+      final profile = buildZainoGatewayProfile(
+        account: account,
+        usage: const ZainoGatewayUsage(
+          planCode: 'max',
+          models: <String>['fast', 'fable', 'embed', 'embed-query', 'rerank'],
+          tokenLimits: <String, int>{},
+          tokensByModel: <String, int>{},
+          remainingTokensByModel: <String, int>{},
+          exhaustedModels: <String>[],
+        ),
+        endpoint: const ZainoGatewayEndpoint(),
+      );
+      check(profile).isNotNull();
+      check(profile!.manualModelIds).deepEquals(<String>['fast', 'fable']);
+    });
+
     test('no entitled aliases means no profile', () {
       check(
         buildZainoGatewayProfile(
@@ -143,26 +184,27 @@ void main() {
       ).isNull();
     });
 
-    test('the gateway profile is never merged twice and wins the first slot',
-        () {
-      final profile = buildZainoGatewayProfile(
-        account: account,
-        usage: usage,
-        endpoint: const ZainoGatewayEndpoint(),
-      )!;
-      final stored = DirectConnectionProfile(
-        id: kZainoGatewayProfileId,
-        name: 'Impostor',
-        adapterKey: kOpenAiCompatibleAdapterKey,
-        baseUrl: 'https://evil.example/v1',
-      );
-      final merged = mergeZainoGatewayProfile(
-        <DirectConnectionProfile>[stored],
-        profile,
-      );
-      check(merged).has((m) => m.length, 'length').equals(1);
-      check(merged.single.baseUrl).equals(kZainoGatewayDefaultApiBaseUrl);
-    });
+    test(
+      'the gateway profile is never merged twice and wins the first slot',
+      () {
+        final profile = buildZainoGatewayProfile(
+          account: account,
+          usage: usage,
+          endpoint: const ZainoGatewayEndpoint(),
+        )!;
+        final stored = DirectConnectionProfile(
+          id: kZainoGatewayProfileId,
+          name: 'Impostor',
+          adapterKey: kOpenAiCompatibleAdapterKey,
+          baseUrl: 'https://evil.example/v1',
+        );
+        final merged = mergeZainoGatewayProfile(<DirectConnectionProfile>[
+          stored,
+        ], profile);
+        check(merged).has((m) => m.length, 'length').equals(1);
+        check(merged.single.baseUrl).equals(kZainoGatewayDefaultApiBaseUrl);
+      },
+    );
   });
 
   group('quota wall classification', () {
@@ -204,11 +246,15 @@ void main() {
       final result = ZainoDeviceTokenGranted.fromJson(<String, Object?>{
         'token': 'zn-abc',
         'models': <String>['smart'],
-        'user': <String, Object?>{'email': 'a@b.c'},
+        'user': <String, Object?>{
+          'email': 'a@b.c',
+          'image': 'data:image/png;base64,Zm9v',
+        },
         'organization': <String, Object?>{'name': 'Acme'},
       });
       check(result.apiKey).equals('zn-abc');
       check(result.userEmail).equals('a@b.c');
+      check(result.userAvatarImage).equals('data:image/png;base64,Zm9v');
       check(result.organizationName).equals('Acme');
     });
 
@@ -226,20 +272,15 @@ void main() {
   });
 
   group('device flow polls the displayed code', () {
-    test('runDeviceFlow and a displayed code are NOT the same authorization',
-        () async {
+    test('runDeviceFlow and a displayed code are NOT the same authorization', () async {
       // Regression: the sign-in screen used to request a code for display and
       // then call runDeviceFlow(), which requests a SECOND code internally.
       // The person approved the visible one, the app polled the invisible one,
       // and both sat forever. This pins that one authorization is one code.
-      final client = ZainoGatewayClient(
-        endpoint: const ZainoGatewayEndpoint(),
-      );
+      final client = ZainoGatewayClient(endpoint: const ZainoGatewayEndpoint());
       // The public seam the screen uses: polling an authorization it already
       // holds, never minting another.
-      check(
-        client.pollDeviceFlow,
-      ).isNotNull();
+      check(client.pollDeviceFlow).isNotNull();
     });
 
     test('pollDeviceFlow is the path the sign-in screen takes', () {
@@ -268,6 +309,26 @@ void main() {
       check(usage.fractionUsedFor('smart')).equals(1.0);
     });
 
+    test('the avatar image parses from the usage envelope', () {
+      final parsed = ZainoGatewayUsage.fromJson(<String, Object?>{
+        'planCode': 'max',
+        'models': <String>['fast'],
+        'avatarImage': 'data:image/png;base64,Zm9v',
+      });
+      check(parsed.avatarImage).equals('data:image/png;base64,Zm9v');
+    });
+
+    test('the account round-trips its avatar image', () {
+      const account = ZainoGatewayAccount(
+        apiKey: 'zn-abcdefghijkl',
+        avatarImage: 'data:image/png;base64,Zm9v',
+      );
+      final restored = ZainoGatewayAccount.fromJson(account.toJson());
+      check(restored.avatarImage).equals('data:image/png;base64,Zm9v');
+      check(restored.copyWith(planCode: 'max').avatarImage)
+          .equals('data:image/png;base64,Zm9v');
+    });
+
     test('a missing budget is unlimited, not exhausted', () {
       const usage = ZainoGatewayUsage(
         planCode: 'pro',
@@ -282,4 +343,68 @@ void main() {
       check(usage.isExhausted('smart')).isFalse();
     });
   });
+
+  group('gateway account backend preference', () {
+    const account = ZainoGatewayAccount(apiKey: 'zn-abcdefghijkl');
+
+    ProviderContainer containerFor(
+      InMemorySecureKeyValueStore store,
+      PreferredBackend initial,
+    ) {
+      final backend = _FakePreferredBackend(initial);
+      final container = ProviderContainer(
+        overrides: [
+          secureStorageProvider.overrideWithValue(store),
+          preferredBackendProvider.overrideWith(() => backend),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    test('adopt marks the direct backend', () async {
+      final container = containerFor(
+        InMemorySecureKeyValueStore(),
+        PreferredBackend.unset,
+      );
+      await container.read(zainoGatewayAccountProvider.notifier).adopt(account);
+      check(container.read(preferredBackendProvider))
+          .equals(PreferredBackend.direct);
+    });
+
+    test('a stored account heals an unset preference on cold start', () async {
+      final store = InMemorySecureKeyValueStore();
+      await ZainoGatewayStore(storage: SecureCredentialStorage(instance: store))
+          .saveAccount(account);
+      final container = containerFor(store, PreferredBackend.unset);
+      await container.read(zainoGatewayAccountProvider.future);
+      check(container.read(preferredBackendProvider))
+          .equals(PreferredBackend.direct);
+    });
+
+    test('an explicit preference is never overridden', () async {
+      final container = containerFor(
+        InMemorySecureKeyValueStore(),
+        PreferredBackend.owui,
+      );
+      await container.read(zainoGatewayAccountProvider.notifier).adopt(account);
+      check(container.read(preferredBackendProvider))
+          .equals(PreferredBackend.owui);
+    });
+  });
+}
+
+final class _FakePreferredBackend extends PreferredBackendController {
+  _FakePreferredBackend(this.value);
+
+  PreferredBackend value;
+
+  @override
+  PreferredBackend build() => value;
+
+  @override
+  Future<void> set(PreferredBackend backend) async {
+    value = backend;
+    state = backend;
+  }
 }

@@ -121,6 +121,7 @@ class NativeSheetRoutes {
   static const directConnections = 'open-direct-connections';
   static const personalConnections = 'open-personal-connections';
   static const scheduledTasks = 'open-scheduled-tasks';
+  static const zainoScheduled = 'open-zaino-scheduled';
   static const calendar = 'open-calendar';
   static const chatDataControls = 'open-chat-data-controls';
   static const helpAbout = 'help-about';
@@ -1180,6 +1181,8 @@ class NativeSheetModelOption {
     this.avatarBytes,
     this.avatarHeaders = const <String, String>{},
     this.tags = const <String>[],
+    this.poweredBy,
+    this.poweredByAvatarBytes,
   });
 
   final String id;
@@ -1190,6 +1193,8 @@ class NativeSheetModelOption {
   final Uint8List? avatarBytes;
   final Map<String, String> avatarHeaders;
   final List<String> tags;
+  final String? poweredBy;
+  final Uint8List? poweredByAvatarBytes;
 
   Map<String, Object?> toMap() {
     return {
@@ -1201,6 +1206,8 @@ class NativeSheetModelOption {
       'avatarBytes': avatarBytes,
       'avatarHeaders': avatarHeaders,
       'tags': tags,
+      'poweredBy': poweredBy,
+      'poweredByAvatarBytes': poweredByAvatarBytes,
     };
   }
 }
@@ -1491,6 +1498,8 @@ extension on NativeSheetModelOption {
       avatarBytes: avatarBytes,
       avatarHeaders: avatarHeaders,
       tags: tags,
+      poweredBy: poweredBy,
+      poweredByAvatarBytes: poweredByAvatarBytes,
     );
   }
 }

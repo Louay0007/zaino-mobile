@@ -31,7 +31,6 @@ import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
-
 import 'package:zaino_core/auth/api_auth_interceptor.dart';
 import 'package:zaino_core/auth/openwebui_account_owner_marker.dart';
 
@@ -140,6 +139,9 @@ import 'package:zaino_core/features/hermes/services/hermes_message_mapper.dart';
 import 'package:zaino_core/features/hermes/services/hermes_run_transport.dart';
 import 'package:zaino_core/features/hermes/services/hermes_session_provenance.dart';
 import 'package:zaino_core/features/direct_connections/direct_connections.dart';
+import 'package:zaino_core/features/zaino_gateway/providers/zaino_gateway_providers.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_chat_sync.dart';
+import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_profiles.dart';
 import 'package:zaino_core/features/zaino_gateway/services/zaino_gateway_client.dart';
 import 'package:zaino_core/features/direct_connections/providers/direct_mcp_providers.dart';
 import 'package:zaino_core/features/direct_connections/models/direct_mcp_server.dart';

@@ -6,8 +6,7 @@ import '../../shared/utils/locale_display_formatters.dart';
 
 import 'package:zaino_core/features/chat/server_speech/direct_voice_provider_settings.dart';
 import 'package:zaino_core/features/direct_connections/models/direct_connection_profile.dart';
-import 'package:zaino_core/features/hermes/models/hermes_config.dart';
-import 'package:zaino_core/features/hermes/models/hermes_connection_profile.dart';
+import 'package:zaino_core/features/zaino_gateway/models/zaino_gateway_models.dart';
 import 'package:zaino_core/models/account_metadata.dart';
 import 'package:zaino_core/models/model.dart';
 import 'package:zaino_core/models/server_memory.dart';
@@ -15,16 +14,13 @@ import 'package:zaino_core/models/socket_health.dart';
 
 import '../services/native_sheet_bridge.dart';
 
-import 'package:zaino_core/features/support/support_links.dart'
-    show supportUrl;
+import 'package:zaino_core/features/support/support_links.dart' show supportUrl;
 
 import 'package:zaino_core/services/settings_service.dart';
 
 import 'package:zaino_core/providers/app_providers.dart'
     show OpenWebUiAccountEntry;
 
-import '../../features/hermes/widgets/hermes_connection_switcher.dart'
-    show hermesConnectionSummary;
 import 'account_display.dart';
 import 'tts_voice_utils.dart';
 
@@ -45,52 +41,26 @@ String nativeAiMemoryTitle(AppLocalizations l10n) => l10n.aiAndMemoryTitle;
 String nativeDataConnectionTitle(AppLocalizations l10n) =>
     l10n.settingsDataAndConnection;
 
-/// Rows of the native About page. The server rows are left out when there
-/// is no Open WebUI server (Hermes-only).
-List<NativeSheetItemConfig> buildNativeAboutItems(
-  AppLocalizations l10n, {
-  required String appVersion,
-  String? serverName,
-  String? serverVersion,
-}) => [
+/// Rows of the native About page: the display version, the company
+/// behind the app, and the open-source licenses. There is no server to
+/// name in this build — the gateway is Zaino's own.
+List<NativeSheetItemConfig> buildNativeAboutItems(AppLocalizations l10n) => [
   NativeSheetItemConfig(
     id: 'app-version',
     title: l10n.appVersion,
-    subtitle: appVersion,
+    subtitle: kZainoDisplayVersion,
     sfSymbol: 'app.badge',
     kind: NativeSheetItemKind.info,
   ),
-  if (serverName != null)
-    NativeSheetItemConfig(
-      id: 'server-name',
-      title: l10n.serverNameLabel,
-      subtitle: serverName,
-      sfSymbol: 'server.rack',
-      kind: NativeSheetItemKind.info,
-    ),
-  if (serverVersion != null)
-    NativeSheetItemConfig(
-      id: 'server-version',
-      title: l10n.serverVersionLabel,
-      subtitle: serverVersion,
-      sfSymbol: 'number',
-      kind: NativeSheetItemKind.info,
-    ),
-  // Release notes and the licenses open Flutter pages, so they close the
-  // sheet like the other rows that leave it, and say so with a chevron.
   NativeSheetItemConfig(
-    id: NativeSheetRoutes.releaseNotesManual,
-    title: l10n.releaseNotesTitle,
-    sfSymbol: 'sparkles',
-    showsDisclosure: true,
-    dismissOnSelect: true,
+    id: 'company-name',
+    title: l10n.companyNameLabel,
+    subtitle: kZainoCompanyName,
+    sfSymbol: 'building.2',
+    kind: NativeSheetItemKind.info,
   ),
-  NativeSheetItemConfig(
-    id: 'github',
-    title: l10n.githubRepository,
-    sfSymbol: 'chevron.left.forwardslash.chevron.right',
-    url: 'https://github.com/Louay0007/zaino-mobile',
-  ),
+  // Licenses open a Flutter page, so they close the sheet like the other
+  // rows that leave it, and say so with a chevron.
   NativeSheetItemConfig(
     id: NativeSheetRoutes.openSourceLicenses,
     title: l10n.openSourceLicenses,
@@ -111,6 +81,7 @@ class NativeProfileRootVisibility {
     this.showScheduledTasks = false,
     this.showPersonalConnections = false,
     this.showChatDataControls = false,
+    this.showGatewayScheduled = false,
   });
 
   final bool showCalendar;
@@ -119,6 +90,10 @@ class NativeProfileRootVisibility {
   final bool showPersonalConnections;
   final bool showChatDataControls;
 
+  /// Portal scheduled prompts for a signed-in gateway account (the
+  /// Open WebUI automations above stay server-gated as before).
+  final bool showGatewayScheduled;
+
   @override
   bool operator ==(Object other) =>
       other is NativeProfileRootVisibility &&
@@ -126,7 +101,8 @@ class NativeProfileRootVisibility {
       other.canManageWorkspace == canManageWorkspace &&
       other.showScheduledTasks == showScheduledTasks &&
       other.showPersonalConnections == showPersonalConnections &&
-      other.showChatDataControls == showChatDataControls;
+      other.showChatDataControls == showChatDataControls &&
+      other.showGatewayScheduled == showGatewayScheduled;
 
   @override
   int get hashCode => Object.hash(
@@ -135,6 +111,7 @@ class NativeProfileRootVisibility {
     showScheduledTasks,
     showPersonalConnections,
     showChatDataControls,
+    showGatewayScheduled,
   );
 }
 
@@ -170,30 +147,33 @@ List<NativeSheetSectionConfig> buildNativeProfileRootSections(
   required NativeProfileRootVisibility visibility,
   required ({String title, String? subtitle}) card,
   int? otherAccountCount = 0,
+  Uint8List? cardAvatarBytes,
+  bool gatewaySignedIn = false,
 }) {
   final hasAccount = account != null;
+  // No Add account row: this build signs in to the Zaino Gateway only, and
+  // offering a second backend here would promise what routing refuses.
   final cardItems = <NativeSheetItemConfig>[
     NativeSheetItemConfig(
       id: nativeAccountsDetailId,
       title: card.title,
       subtitle: card.subtitle,
       sfSymbol: 'person.crop.circle',
-      usesProfileAvatar: true,
-    ),
-    _nativeAddItem(
-      nativeAccountAddActionId,
-      title: l10n.accountsAddAccount,
-      kind: null,
+      avatarBytes: cardAvatarBytes,
+      usesProfileAvatar: cardAvatarBytes == null,
     ),
   ];
-  // What belongs to the Open WebUI account signed in.
+  // What belongs to the signed-in account. Profile and data-connection
+  // rows are Open WebUI's; notifications and memory are this app's own and
+  // gateway installs get them too.
   final accountItems = <NativeSheetItemConfig>[
-    if (hasAccount) ...[
+    if (hasAccount)
       NativeSheetItemConfig(
         id: NativeSheetRoutes.profile,
         title: l10n.profileTitle,
         sfSymbol: 'person.crop.circle',
       ),
+    if (hasAccount || gatewaySignedIn) ...[
       NativeSheetItemConfig(
         id: NativeSheetRoutes.notificationSettings,
         title: l10n.notificationsTitle,
@@ -204,12 +184,13 @@ List<NativeSheetSectionConfig> buildNativeProfileRootSections(
         title: nativeAiMemoryTitle(l10n),
         sfSymbol: 'wand.and.stars',
       ),
+    ],
+    if (hasAccount)
       NativeSheetItemConfig(
         id: NativeSheetRoutes.dataConnection,
         title: nativeDataConnectionTitle(l10n),
         sfSymbol: 'network',
       ),
-    ],
   ];
   // Single-line settings rows, so each title and its symbol carry the
   // meaning without a descriptive subtitle.
@@ -243,6 +224,12 @@ List<NativeSheetSectionConfig> buildNativeProfileRootSections(
         NativeSheetRoutes.workspace,
         title: l10n.workspaceTitle,
         sfSymbol: 'square.grid.2x2',
+      ),
+    if (visibility.showGatewayScheduled)
+      _nativeRootPageItem(
+        NativeSheetRoutes.zainoScheduled,
+        title: l10n.scheduledTasksTitle,
+        sfSymbol: 'clock.arrow.circlepath',
       ),
   ];
   // Power-user pages Advanced reveals. The group goes with its last row, so
@@ -291,6 +278,21 @@ List<NativeSheetSectionConfig> buildNativeProfileRootSections(
         ),
       ],
     ),
+    if (!hasAccount && gatewaySignedIn)
+      NativeSheetSectionConfig(
+        items: [
+          NativeSheetItemConfig(
+            id: nativeGatewaySignOutActionId,
+            title: l10n.signOut,
+            sfSymbol: 'rectangle.portrait.and.arrow.right',
+            destructive: true,
+            dismissOnSelect: true,
+            showsDisclosure: false,
+            actionId: nativeGatewaySignOutActionId,
+            actionValue: true,
+          ),
+        ],
+      ),
     if (hasAccount)
       NativeSheetSectionConfig(
         items: [
@@ -327,167 +329,41 @@ List<NativeSheetSectionConfig> buildNativeProfileRootSections(
 /// Id of the native Accounts page, pushed from the account card.
 const nativeAccountsDetailId = 'accounts';
 
-/// The native Accounts page: a card for each Open WebUI server -- its own
-/// row opening its page, its accounts under it, the active one checked --
-/// then Hermes with its connections, the one in use checked, and Direct
-/// with its providers, each opening its editor. A card's empty list offers
-/// to add its first; + in the bar adds any.
-///
-/// [accounts] and [directProfiles] are null when they could not be read in
-/// time; [hermesInUseId] is null while Hermes is off.
+/// Sign-out row action for a gateway-only install (no Open WebUI account
+/// for the coordinator-owned sign-out to act on).
+const String nativeGatewaySignOutActionId = 'gateway-sign-out';
+
+/// The native Accounts page: the one official Zaino connection. This
+/// build signs in to the Zaino Gateway only, so there is nothing else to
+/// list, switch to, or add — the retained Open WebUI/Hermes/Direct cards
+/// are gone, and with them the trailing add action.
 NativeSheetDetailConfig buildNativeAccountsDetail(
   AppLocalizations l10n, {
-  required List<OpenWebUiAccountEntry>? accounts,
-  required List<HermesConnectionProfile> hermesConnections,
-  required String? hermesInUseId,
-  required List<DirectConnectionProfile>? directProfiles,
-  bool appleOnDevice = false,
-  bool applePcc = false,
+  String? gatewayEmail,
+  List<String> gatewayModelLabels = const <String>[],
+  Uint8List? gatewayAvatarBytes,
 }) {
-  final byServer = <String, List<OpenWebUiAccountEntry>>{};
-  for (final entry in accounts ?? const <OpenWebUiAccountEntry>[]) {
-    byServer.putIfAbsent(entry.server.id, () => []).add(entry);
-  }
-  final saved = directProfiles ?? const <DirectConnectionProfile>[];
+  final modelsLabel = gatewayModelLabels.join(' · ');
   return NativeSheetDetailConfig(
     id: nativeAccountsDetailId,
     title: l10n.accountsTitle,
-    trailingActionId: nativeAccountAddActionId,
-    trailingActionSfSymbol: 'plus',
     sections: [
-      if (accounts == null)
-        NativeSheetSectionConfig(
-          items: [
-            NativeSheetItemConfig(
-              id: 'accounts-unreadable',
-              title: l10n.errorMessage,
-              sfSymbol: 'exclamationmark.triangle',
-              kind: NativeSheetItemKind.info,
-            ),
-          ],
-        )
-      else if (accounts.isEmpty)
-        NativeSheetSectionConfig(
-          items: [
-            NativeSheetItemConfig(
-              id: 'accounts-openwebui',
-              title: l10n.backendChooserOpenWebUITitle,
-              sfSymbol: 'server.rack',
-              iconAsset: 'assets/icons/open_webui.png',
-              kind: NativeSheetItemKind.info,
-            ),
-            _nativeAddItem(
-              'accounts-openwebui-add',
-              title: l10n.connectOpenWebUITitle,
-              kind: 'openWebUi',
-            ),
-          ],
-        )
-      else
-        for (final group in byServer.values)
-          NativeSheetSectionConfig(
-            items: [
-              NativeSheetItemConfig(
-                id: '$nativeAccountServerActionId:${group.first.server.id}',
-                title: serverDisplayName(group.first.server),
-                avatarName: serverDisplayName(group.first.server),
-                dismissOnSelect: true,
-                actionId: nativeAccountServerActionId,
-                actionValue: group.first.server.id,
-              ),
-              for (final entry in group) _nativeAccountItem(entry, l10n),
-            ],
-          ),
       NativeSheetSectionConfig(
         items: [
           NativeSheetItemConfig(
-            id: 'accounts-hermes',
-            title: l10n.hermesAgentSettingsTitle,
-            sfSymbol: 'sparkles',
-            iconAsset: 'assets/icons/hermes_agent.png',
-            iconSize: 26,
-            dismissOnSelect: true,
-            actionId: NativeSheetRoutes.hermes,
-            actionValue: true,
+            id: 'accounts-zaino',
+            title: 'Zaino AI',
+            subtitle: [
+              if (gatewayEmail != null && gatewayEmail.isNotEmpty) gatewayEmail,
+              if (modelsLabel.isNotEmpty) modelsLabel,
+            ].join(' · '),
+            avatarBytes: gatewayAvatarBytes,
+            checked: true,
+            kind: NativeSheetItemKind.info,
+            showsDisclosure: false,
           ),
-          for (final connection in hermesConnections)
-            _nativeSwitchItem(
-              id: '$nativeHermesUseActionId:${connection.id}',
-              title: connection.name,
-              subtitle: hermesConnectionSummary(connection),
-              sfSymbol: connection.mode == HermesBackendMode.desktopGateway
-                  ? 'desktopcomputer'
-                  : 'cloud',
-              inUse: connection.id == hermesInUseId,
-              actionId: nativeHermesUseActionId,
-              actionValue: connection.id,
-            ),
-          if (hermesConnections.isEmpty)
-            _nativeAddItem(
-              'accounts-hermes-add',
-              title: l10n.hermesAddConnection,
-              kind: 'hermes',
-            ),
         ],
       ),
-      NativeSheetSectionConfig(
-        items: [
-          _nativeRootPageItem(
-            NativeSheetRoutes.directConnections,
-            title: l10n.directConnectionsTitle,
-            sfSymbol: 'link.circle',
-          ),
-          if (appleOnDevice)
-            NativeSheetItemConfig(
-              id: 'accounts-apple-on-device',
-              title: l10n.backendChooserAppleOnDeviceTitle,
-              sfSymbol: 'iphone',
-              dismissOnSelect: true,
-              actionId: NativeSheetRoutes.directConnections,
-              actionValue: true,
-            ),
-          if (applePcc)
-            NativeSheetItemConfig(
-              id: 'accounts-apple-pcc',
-              title: l10n.backendChooserApplePccTitle,
-              sfSymbol: 'lock.shield',
-              dismissOnSelect: true,
-              actionId: NativeSheetRoutes.directConnections,
-              actionValue: true,
-            ),
-          for (final profile in saved)
-            NativeSheetItemConfig(
-              id: '$nativeDirectEditActionId:${profile.id}',
-              title: profile.name,
-              subtitle: [
-                directProviderName(profile, l10n),
-                if (!profile.enabled) l10n.disabledLabel,
-              ].join(' · '),
-              sfSymbol: profile.adapterKey == kOllamaAdapterKey
-                  ? 'desktopcomputer'
-                  : 'cloud',
-              dismissOnSelect: true,
-              actionId: nativeDirectEditActionId,
-              actionValue: profile.id,
-            ),
-          // Not offered while the saved ones are unread: the Direct page
-          // says why, and adds from there.
-          if (directProfiles != null &&
-              saved.isEmpty &&
-              !appleOnDevice &&
-              !applePcc)
-            _nativeAddItem(
-              'accounts-direct-add',
-              title: l10n.addDirectConnection,
-              kind: 'direct',
-            ),
-        ],
-      ),
-      // With one account, Settings' Sign out already signs out of it.
-      if ((accounts?.length ?? 0) > 1)
-        NativeSheetSectionConfig(
-          items: [_nativeSignOutItem(l10n, title: l10n.accountsSignOutAll)],
-        ),
     ],
   );
 }

@@ -3701,6 +3701,7 @@
   "zainoScheduleRunNow": "Uruchom teraz",
   "zainoSchedulePromptHint": "Zapytanie do zaplanowania",
   "poweredByModel": "Napędzane przez {model}",
+  "@poweredByModel": {"placeholders": {"model": {"type": "String"}}},
   "zainoManageSubscription": "Zarządzaj subskrypcją",
   "zainoApiKeys": "Klucze API",
   "@appVersion": {

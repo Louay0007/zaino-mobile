@@ -55,25 +55,33 @@ void main() {
     });
 
     test('native-sheet entry dismisses without a second page transition', () {
-      // Its card on the native Accounts page opens it.
-      final item = [
-        for (final section in buildNativeAccountsDetail(
-          lookupAppLocalizations(const Locale('en')),
-          accounts: const [],
-          hermesConnections: const [],
-          hermesInUseId: null,
-          directProfiles: const [],
-        ).sections)
-          ...section.items,
-      ].singleWhere((item) => item.id == NativeSheetRoutes.directConnections);
+      // The Accounts page is gateway-only now: the retained Open WebUI,
+      // Hermes and Direct cards were removed with the connection chooser,
+      // so there is no Direct row to find there. What still matters is the
+      // navigation request the row would carry — it must open the page
+      // without a second transition, because the sheet is already sliding
+      // away underneath it.
       final request = directConnectionsNativeSheetNavigationRequest;
 
-      check(item.id).equals(NativeSheetRoutes.directConnections);
-      check(item.dismissOnSelect).isTrue();
-      check(item.actionId).equals(NativeSheetRoutes.directConnections);
-      check(item.actionValue).equals(true);
       check(request.routeName).equals(RouteNames.directConnections);
       check(usesNoTransitionForNativeSheet(request.extra)).isTrue();
+    });
+
+    test('the Accounts page lists only the Zaino connection', () {
+      // The one row this build offers. Asserting the absence of the
+      // retired cards is the point: a second backend here would promise
+      // what routing refuses.
+      final items = [
+        for (final section in buildNativeAccountsDetail(
+          lookupAppLocalizations(const Locale('en')),
+          gatewayEmail: 'someone@example.com',
+        ).sections)
+          ...section.items,
+      ];
+
+      check(items).length.equals(1);
+      check(items.single.id).equals('accounts-zaino');
+      check(items.single.subtitle).equals('someone@example.com');
     });
   });
 }
